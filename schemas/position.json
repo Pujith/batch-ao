@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://configure26.invalid/schemas/position.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "const": "position"
+    },
+    "sim_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "speed_kmh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "heading_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 360
+        },
+        "ignition_on": {
+          "type": "boolean"
+        },
+        "odometer_km": {
+          "type": "number",
+          "minimum": 0
+        },
+        "altitude_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -500,
+          "maximum": 10000
+        },
+        "gps_accuracy_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "hdop": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "satellites_in_view": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "signal_quality": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fix_type": {
+          "enum": [
+            "none",
+            "2d",
+            "3d",
+            null
+          ]
+        },
+        "engine_rpm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "throttle_position_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fuel_level_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fuel_consumption_lph": {
+          "type": "number",
+          "minimum": 0
+        },
+        "trip_distance_km": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "speed_kmh"
+      ],
+      "additionalProperties": false
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trip_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_type": {
+      "enum": [
+        "heavy_vehicle",
+        "delivery_van"
+      ]
+    },
+    "asset_class": {
+      "enum": [
+        "heavy",
+        "light"
+      ]
+    },
+    "device_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "sim_run_id",
+    "producer_id",
+    "event_time",
+    "ingested_at",
+    "processed_at",
+    "revision",
+    "payload",
+    "asset_id",
+    "trip_id"
+  ],
+  "additionalProperties": false
+}

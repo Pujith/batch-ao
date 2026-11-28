@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "event_type": "reference_segment",
+  "event_id": "2f180aa7433506bd1a904bcf9f5c077dcfb86f77069a1c99608fec4643df7874",
+  "sim_run_id": "contract-fixture-v1",
+  "producer_id": "configure26-reference",
+  "event_time": "2026-11-28T05:00:00Z",
+  "ingested_at": "2026-11-28T06:00:00.000Z",
+  "processed_at": "2026-11-28T06:00:00.000Z",
+  "revision": 1,
+  "segment_id": "HW_APPROACH",
+  "direction_id": "east",
+  "payload": {
+    "geometry_version": "synthetic-highway-v1",
+    "coordinate_order": "latitude,longitude",
+    "crs": "EPSG:4326",
+    "from_node": "node-0",
+    "to_node": "node-1",
+    "next_segments": [
+      {
+        "segment_id": "HW_SLOW",
+        "direction_id": "east"
+      }
+    ],
+    "road_type": "highway",
+    "length_km": 1.0,
+    "polyline": [
+      [
+        12.97,
+        77.59
+      ],
+      [
+        12.97,
+        77.59922864752006
+      ]
+    ],
+    "gradient_pct": null,
+    "tangent_method": "projected_local_leg"
+  }
+}

@@ -7,8 +7,8 @@ Recommended 28 November 2026 at the user's request to select the implementation 
 | Streaming backbone | Organizer-managed Kafka and Condense custom Python deployments | Core normalization, matching, journey/pass state, segment scoring, joins, route scoring and alert decisions execute on Condense |
 | Core and simulator | Python | Pure state transitions/calculations, deterministic scenario generator and validation harness |
 | Kafka client | confluent-kafka | Python producers/consumers using assigned broker authentication and topic prefix; not a new Confluent Cloud account |
-| Contracts/config | Pydantic v2, JSON Schema 2020-12, PyYAML | Versioned models, explicit wire-schema validation and nullable production/proposed dev parameters |
-| Geometry | Shapely and pyproj | Directed polyline matching/buffering using a suitable metric CRS, explicit coordinate order conversion |
+| Contracts/config | JSON Schema 2020-12/jsonschema implemented; Pydantic v2 and PyYAML remain optional baseline | Versioned models, explicit wire-schema validation and nullable production/proposed dev parameters |
+| Geometry | pyproj implemented; Shapely remains optional baseline | Directed polyline matching/buffering using a suitable metric CRS, explicit coordinate order conversion |
 | API/BFF | FastAPI and Uvicorn | Read processed outputs, materialize app views, expose REST snapshots and Server-Sent Events |
 | Persistence | PostgreSQL with psycopg | App projections/history, idempotent upserts and processor checkpoints if reachable from Condense; calculation remains in deployed Condense processors |
 | Frontend | React, TypeScript and Vite | Fleet dashboard and responsive driver-facing view |

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://configure26.invalid/schemas/sim_control.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "const": "sim_control"
+    },
+    "sim_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "scenario_now": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+        },
+        "mode": {
+          "enum": [
+            "real_time",
+            "accelerated",
+            "backfill"
+          ]
+        },
+        "lifecycle": {
+          "enum": [
+            "started",
+            "running",
+            "backfill_complete",
+            "paused",
+            "ended",
+            "reset"
+          ]
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allowed_lateness_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "finalization_delay_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "scenario_now",
+        "mode",
+        "lifecycle",
+        "sequence",
+        "allowed_lateness_s",
+        "finalization_delay_s"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "sim_run_id",
+    "producer_id",
+    "event_time",
+    "ingested_at",
+    "processed_at",
+    "revision",
+    "payload"
+  ],
+  "additionalProperties": false
+}

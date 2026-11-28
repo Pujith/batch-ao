@@ -6,11 +6,12 @@ Current delivery status and work split: [STATUS.md](docs/STATUS.md).
 
 ## First working increment
 
-A dependency-free Python dry-run simulator produces position events for three synthetic trucks. Each travels a one-kilometre approach, a two-kilometre slow stretch, and a one-kilometre recovery stretch. Scenario values are labelled **PROPOSED (not validated)** development fixtures, not ratified algorithm thresholds. Travel distance follows speed and elapsed scenario time; reference geometry contains no quality labels.
+A Python dry-run simulator produces position events for three synthetic trucks. Each travels a one-kilometre approach, a two-kilometre slow stretch, and a one-kilometre recovery stretch. Scenario values are labelled **PROPOSED (not validated)** development fixtures, not ratified algorithm thresholds. Travel distance follows speed and elapsed scenario time; reference geometry contains no quality labels.
 
-From this repository, with Python 3.11 or newer:
+From this repository, with Python 3.11 or newer and a virtual environment:
 
 ```sh
+python3 -m pip install .
 python3 -m unittest discover -s tests -v
 python3 -m sim.generate --run-id highway-demo-001 --seed 42 --output-dir sim/output/highway-demo-001
 ```
@@ -28,17 +29,17 @@ The same scenario, seed and run ID reproduce vehicle signals/event IDs. Operatio
 
 ## Status and next steps
 
-Implemented: initial position envelope checks, deterministic scenario generation, metric-distance geometry, isolated ground truth, and unit checks for ordering, identity, physics and invalid data.
+Implemented: deterministic scenario generation, formal schemas for position/normalized position/reference/matched position/traffic/clock events, typed validation, directed polyline matching with continuity/hysteresis, metric-distance geometry, isolated truth and correctness tests. See [CONTRACTS_AND_MATCHING.md](docs/CONTRACTS_AND_MATCHING.md) for contracts, fixtures, runnable offline matching and limitations.
 
-Not implemented yet: full Pydantic/JSON Schema contracts for all streams, traffic feed, clock control, Kafka publishing/retries, processing/road scores, checkpoint recovery, route ranking, API or UI. The reference/truth files are initial fixture field views, not the completed stream envelopes required by section 7.12. Do not publish them unchanged as final wire contracts. The simulator is deliberately abrupt at segment boundaries; acceleration/braking dynamics and realistic GPS noise are later scenario refinements.
+Not implemented yet: the remaining health/pass/RQI/hazard/route/job wire contracts, simulator traffic/control publishing, Kafka position publishing/pacing/retries, stateful scoring, durable replay/checkpoint integration, route ranking, API or UI. The matcher requires ordered per-session input and its state is in memory; it is not yet connected to the Kafka entrypoint. Thresholds in config/matching.dev.json are proposed fixtures, not validated production values. Simulator acceleration/braking dynamics and realistic GPS noise remain future refinements.
 
-The first position checks use only the standard library so they run before platform dependencies are available. Optional dependencies are declared in `pyproject.toml` but are not installed or locked yet; verify the Condense Python image and packages before generating the lockfile.
+jsonschema 4.25.1 and pyproj 3.7.2 are pinned for this increment; full transitive lockfiles and Condense compatibility of the new dependencies remain to verify. The simulator's segments.jsonl now contains formal reference envelopes; regenerate earlier partial-reference exports.
 
 ## Condense integration
 
 ### Normalization worker (second increment)
 
-Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and the pinned Kafka dependency in `requirements.txt`. Build context must be the repository root. This is a normal Kafka worker container. User-supplied Condense screenshots show version `0.0.1` as Transform, Published and Build Complete; a later deployment screenshot shows Error. The missing-Dockerfile blocker is resolved, but the exact remote folder correction was not independently verified. Live Kafka input/output and runtime health remain unverified.
+Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and pinned dependencies in `requirements.txt`; schemas are included in the image context. The new contracts/dependencies require a fresh Condense build/publication. Build context must be the repository root. This is a normal Kafka worker container. User-supplied Condense screenshots show version `0.0.1` as Transform, Published and Build Complete; a later deployment screenshot shows Error. The missing-Dockerfile blocker is resolved, but the exact remote folder correction was not independently verified. Live Kafka input/output and runtime health remain unverified.
 
 The worker validates our existing position envelope, preserves source identity/event time, stamps receipt/processing times and adds `payload.speed_mps`. It does not compute road scores yet. In addition to authentication variables in `.env.example`, configure **our worker's** variables below through Condense's environment panel; these are not claimed platform-provided names:
 
@@ -55,7 +56,7 @@ The worker validates our existing position envelope, preserves source identity/e
 
 Pre-create only approved topics within the assigned limits; do not guess the prefix from the workspace name. Broker reachability, authentication, certificates and deployment environment names are not yet tested. Never commit values. The worker does not automatically load `.env` files.
 
-Dependency-free offline transformation check:
+Offline transformation check (after installing project dependencies):
 
 ```sh
 python3 -m adapters.condense.worker --mode stdio < sim/output/highway-demo-001/positions.jsonl > sim/output/highway-demo-001/normalized.jsonl

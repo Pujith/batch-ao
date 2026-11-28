@@ -1,0 +1,18 @@
+{
+  "parameter_version": "PROPOSED-dev-v1",
+  "match_tolerance_m": 20,
+  "heading_tolerance_deg": 45,
+  "ambiguity_margin_m": 4,
+  "progress_slack_m": 10,
+  "boundary_m": 2,
+  "stopped_speed_kmh": 3,
+  "k_switch": 2,
+  "max_skip_hops": 8,
+  "max_gap_s": 60,
+  "max_speed_kmh": 150,
+  "max_projection_radius_m": 20000,
+  "accuracy_max_m": 20,
+  "hdop_max": 5,
+  "satellites_min": 4,
+  "signal_quality_min": 30
+}

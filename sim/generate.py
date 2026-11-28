@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 
 from core.events import utc_text, validate_position
+from core.contracts import validate
 
 EARTH_RADIUS_M = 6371008.8  # Mean spherical Earth radius; simulation geometry only.
 
@@ -82,14 +83,24 @@ def positions(config, seed, run_id, emitted_at):
     yield from heapq.merge(*streams, key=lambda e: (e["event_time"], e["asset_id"]))
 
 
-def public_segments(config):
+def public_segments(config, run_id="reference-fixture", emitted_at=None):
     offset = 0
     for index, segment in enumerate(config["segments"]):
-        yield {"schema_version": "1.0", "segment_id": segment["segment_id"],
-               "direction_id": "east", "road_type": "highway", "length_km": segment["length_m"] / 1000,
-               "polyline": [coordinate(config, offset), coordinate(config, offset + segment["length_m"])],
-               "next_segment_id": config["segments"][index + 1]["segment_id"]
-                   if index + 1 < len(config["segments"]) else None}
+        event = {
+            "schema_version": "1.0", "event_type": "reference_segment",
+            "event_id": hashlib.sha256(f"{run_id}:reference:{segment['segment_id']}:east".encode()).hexdigest(),
+            "sim_run_id": run_id, "producer_id": "configure26-reference",
+            "event_time": config["start_time"], "ingested_at": emitted_at or config["start_time"],
+            "processed_at": emitted_at or config["start_time"], "revision": 1,
+            "segment_id": segment["segment_id"], "direction_id": "east",
+            "payload": {"geometry_version": "synthetic-highway-v1", "coordinate_order": "latitude,longitude",
+                "crs": "EPSG:4326", "from_node": f"node-{index}", "to_node": f"node-{index+1}",
+                "next_segments": [{"segment_id": config["segments"][index+1]["segment_id"], "direction_id": "east"}]
+                    if index+1 < len(config["segments"]) else [],
+                "road_type": "highway", "length_km": segment["length_m"] / 1000,
+                "polyline": [list(coordinate(config, offset)), list(coordinate(config, offset + segment["length_m"]))],
+                "gradient_pct": None, "tangent_method": "projected_local_leg"}}
+        yield validate(event, "reference_segment")
         offset += segment["length_m"]
 
 
@@ -113,7 +124,7 @@ def main():
             stream.write(json.dumps(event, allow_nan=False) + "\n")
             count += 1
     with paths[1].open("x") as stream:
-        for segment in public_segments(config):
+        for segment in public_segments(config, args.run_id, emitted):
             stream.write(json.dumps(segment) + "\n")
     with paths[2].open("x") as stream:
         for segment in config["segments"]:

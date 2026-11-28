@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "sim_run_id": "contract-fixture-v1",
+  "event_time": "2026-11-28T05:00:00.000Z",
+  "ingested_at": "2026-11-28T06:00:00.000Z",
+  "processed_at": "2026-11-28T06:00:00.000Z",
+  "revision": 1,
+  "event_id": "fixture-clock-1",
+  "event_type": "sim_control",
+  "producer_id": "configure26-simulator",
+  "payload": {
+    "scenario_now": "2026-11-28T05:00:00.000Z",
+    "mode": "backfill",
+    "lifecycle": "started",
+    "sequence": 0,
+    "allowed_lateness_s": 5,
+    "finalization_delay_s": 10
+  }
+}

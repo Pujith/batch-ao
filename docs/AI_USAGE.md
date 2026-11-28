@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — formal contracts and directed matching
+
+- Tool: OpenAI ChatGPT/Codex. Added six Draft 2020-12 schemas, valid/invalid fixtures, connected skip fixture, semantic/clock validators, local directed matcher and offline matching CLI. Normalizer validates output/provenance; simulator reference export now uses complete envelopes. Updated Docker context, package data and pinned jsonschema 4.25.1 / pyproj 3.7.2; Pydantic models remain future work rather than a second competing contract definition.
+- Verification: 27 unittest cases passed on local Python 3.14, including full synthetic highway matching, closest-leg tangents/hairpins, 359/1 headings, wrong direction, ambiguous roads, missing/failed GPS evidence, stop continuity, boundary jitter, skipped segments, impossible/backward/disconnected transitions, duplicate/out-of-order rejection, run reset, clock/schema validation and previous worker/simulator checks. CLI generated/normalized/matched 1,108 positions: 1,100 matched, eight unmatched diagnostics (six switch-pending, two ambiguous). These are fixture results, not measured real-road accuracy.
+- Built and installed a wheel outside the source checkout; all six packaged schemas and default simulator scenario resolve. Whitespace checks passed. No Docker build, Python 3.12 dependency compatibility test, broker interaction, deployed matching or durable state/replay proof performed. Algorithm uses in-memory ordered session state; deployment adapter/late corrections remain open.
+- All matching parameters are explicitly PROPOSED dev values. No secrets or truth entered inference contracts. Normalization remains the Docker entrypoint; a new Condense build/publication is required to include validation/dependency changes.
+
 ## 29 November 2026 — deployment configuration and documentation audit
 
 - Tool: OpenAI ChatGPT/Codex. Created ten-field environment declaration JSON and guide using Condense’s downloaded sample structure; committed/pushed as 9d45557. Defaults remain empty and the password field uses Password type. Live import has not been verified.

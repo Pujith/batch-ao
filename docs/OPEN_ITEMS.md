@@ -18,6 +18,6 @@ See [STATUS.md](STATUS.md) for the full work split and evidence boundaries.
 5. Confirm multi-topic IO, native geospatial wheels, termination/restart behavior, resource limits and connector counting. Build success alone does not verify those.
 6. Prove reachable durable state/storage (or supported platform state) and restart/replay consistency before deploying stateful scoring. Establish downstream BFF consumer access. The current stateless normalization worker cannot establish stateful recovery.
 
-Contracts, deterministic fixtures and pure algorithm code can progress while these gates are resolved. Keep core processing on Condense and preserve the accepted build-spec scope. Code changes require synchronization and a new build/publication; local edits do not update a deployed image.
+Initial contracts, deterministic fixtures and directed matching core are implemented; see CONTRACTS_AND_MATCHING.md. Remaining contracts and journey/slowdown code can progress while these gates are resolved. New jsonschema/pyproj dependencies and packaged schemas require a fresh Condense image build; do not assume 0.0.1 contains them. Keep core processing on Condense and preserve the accepted build-spec scope. Code changes require synchronization and a new build/publication; local edits do not update a deployed image.
 
 Official workflow reference: https://docs.zeliot.in/condense/condense-app-getting-started/applications

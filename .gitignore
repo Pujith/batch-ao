@@ -8,3 +8,6 @@ __pycache__/
 sim/output/
 node_modules/
 dist/
+
+build/
+*.egg-info/

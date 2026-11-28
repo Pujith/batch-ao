@@ -13,6 +13,7 @@ import signal
 import sys
 
 from core.events import utc_text, validate_position
+from core.contracts import validate
 
 LOG = logging.getLogger(__name__)
 
@@ -25,10 +26,12 @@ def normalize(event):
     now = utc_text(datetime.now(timezone.utc))
     output["ingested_at"] = now
     output["processed_at"] = now
+    output["source_producer_id"] = event["producer_id"]
+    output["source_event_ids"] = [event["event_id"]]
     output["producer_id"] = "road-qi-normalizer"
     output["algo_version"] = "normalize-v1"
     output["payload"]["speed_mps"] = output["payload"]["speed_kmh"] / 3.6
-    return output
+    return validate(output, "normalized_position")
 
 
 def settings(env):

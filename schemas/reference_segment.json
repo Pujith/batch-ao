@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://configure26.invalid/schemas/reference_segment.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "const": "reference_segment"
+    },
+    "sim_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "geometry_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coordinate_order": {
+          "const": "latitude,longitude"
+        },
+        "crs": {
+          "const": "EPSG:4326"
+        },
+        "from_node": {
+          "type": "string",
+          "minLength": 1
+        },
+        "to_node": {
+          "type": "string",
+          "minLength": 1
+        },
+        "next_segments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "segment_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "direction_id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "segment_id",
+              "direction_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "polyline": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2
+        },
+        "road_type": {
+          "enum": [
+            "highway",
+            "arterial",
+            "city"
+          ]
+        },
+        "length_km": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gradient_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -100,
+          "maximum": 100
+        },
+        "tangent_method": {
+          "const": "projected_local_leg"
+        }
+      },
+      "required": [
+        "geometry_version",
+        "coordinate_order",
+        "crs",
+        "from_node",
+        "to_node",
+        "next_segments",
+        "polyline",
+        "road_type",
+        "length_km",
+        "gradient_pct",
+        "tangent_method"
+      ],
+      "additionalProperties": false
+    },
+    "segment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "direction_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "sim_run_id",
+    "producer_id",
+    "event_time",
+    "ingested_at",
+    "processed_at",
+    "revision",
+    "payload",
+    "segment_id",
+    "direction_id"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "event_type": "position",
+  "event_id": "425e9921e0ad6ff544823ade533cdbf7278e6fc221af764f21835ce677d013ec",
+  "sim_run_id": "contract-fixture-v1",
+  "producer_id": "configure26-simulator",
+  "asset_id": "TRUCK_001",
+  "asset_type": "heavy_vehicle",
+  "asset_class": "heavy",
+  "trip_id": "contract-fixture-v1:TRUCK_001:trip1",
+  "device_id": "TCU_001",
+  "timestamp": "2026-11-28T05:00:00.000Z",
+  "event_time": "2026-11-28T05:00:00.000Z",
+  "ingested_at": "2026-11-28T06:00:00.000Z",
+  "processed_at": "2026-11-28T06:00:00.000Z",
+  "revision": 1,
+  "payload": {
+    "latitude": 91,
+    "longitude": 77.59,
+    "speed_kmh": 89.19651540705418,
+    "heading_deg": 90.0,
+    "ignition_on": true,
+    "odometer_km": 0.0
+  }
+}

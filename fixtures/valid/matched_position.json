@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "sim_run_id": "contract-fixture-v1",
+  "asset_id": "TRUCK_001",
+  "trip_id": "contract-fixture-v1:TRUCK_001:trip1",
+  "event_time": "2026-11-28T05:00:00.000Z",
+  "ingested_at": "2026-11-28T06:00:00.000Z",
+  "revision": 1,
+  "timestamp": "2026-11-28T05:00:00.000Z",
+  "asset_type": "heavy_vehicle",
+  "asset_class": "heavy",
+  "device_id": "TCU_001",
+  "event_type": "matched_position",
+  "producer_id": "road-qi-matcher",
+  "algo_version": "directed-match-v1",
+  "parameter_version": "PROPOSED-dev-v1",
+  "source_event_ids": [
+    "425e9921e0ad6ff544823ade533cdbf7278e6fc221af764f21835ce677d013ec"
+  ],
+  "source_position": {
+    "latitude": 12.97,
+    "longitude": 77.59,
+    "speed_kmh": 89.19651540705418,
+    "heading_deg": 90.0,
+    "ignition_on": true,
+    "odometer_km": 0.0
+  },
+  "processed_at": "2026-11-28T06:00:00.000Z",
+  "event_id": "2e4646eecf09aaa5ddab0996c5ebe2f1d268f1f4b2bde332af773afcbe5ab5ca",
+  "payload": {
+    "segment_id": "HW_APPROACH",
+    "direction_id": "east",
+    "geometry_version": "synthetic-highway-v1",
+    "along_segment_m": 0.0,
+    "distance_to_road_m": 0.0,
+    "local_tangent_deg": 89.9989643572761,
+    "match_quality": 0.5,
+    "match_status": "matched",
+    "gps_quality_status": "unknown",
+    "gps_checks_performed": [],
+    "reasons": [
+      "gps_evidence_unknown",
+      "unique_directed_match"
+    ],
+    "skipped_segments": [],
+    "gradient_pct": null,
+    "gradient_reason": "altitude_quality_not_established"
+  }
+}

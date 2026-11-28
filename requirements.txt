@@ -1,2 +1,4 @@
-# First normalization-worker image only; full pipeline dependencies are separate.
+# Normalization, contracts and local directed-matching foundation.
 confluent-kafka==2.16.0
+jsonschema==4.25.1
+pyproj==3.7.2
