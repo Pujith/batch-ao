@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — continuous publisher and Kafka matching integration
+
+- Tool: OpenAI ChatGPT/Codex. Added continuous/finite paced Kafka publisher with retries, unique run namespaces, clock controls and password prompt; shared broker/resource validation; match-role container routing and truth-free packaged reference geometry; retained-input single-partition reconstruction, stable-ID at-least-once matching outputs and role-specific env declarations. Added idle heartbeats, symbolic poll errors and synchronous commit-result checking. Updated runbook/status/deployment instructions.
+- Local validation: 42 tests on Python 3.14 using installed confluent-kafka 2.16.0 types and broker doubles. Includes 1,108-record stream/restart equivalence (1,100 matched/eight unmatched), replay without duplicate committed-prefix output, delivery and commit failure recovery, input dedupe/late/drop policies, history/offset/budget guards, assignment callback wiring, pacing, clock validation, retry byte identity and stop behavior. Existing schema/core tests retained. Wheel built/installed outside checkout; publisher imports and packaged schemas/scenario/matching references resolve.
+- Limits: no access to Docker daemon socket, no new image build or live Kafka/deployment/rebalance proof. Existing normalization live proof is user-supplied output/log evidence, not a test of this new integration. Full watermarks/control finalization barriers, late revisions, production durable checkpoints/outbox, multi-partition matching and RQI remain unimplemented. Reconstruction assumes preserved uncompacted input from offset zero and stops after 100,000 records; no exactly-once claim.
+- User explicitly authorized implementing this increment and pushing it. No credentials collected/committed, no live broker topics/configuration changed and no external services deployed in this turn.
+
 ## 29 November 2026 — formal contracts and directed matching
 
 - Tool: OpenAI ChatGPT/Codex. Added six Draft 2020-12 schemas, valid/invalid fixtures, connected skip fixture, semantic/clock validators, local directed matcher and offline matching CLI. Normalizer validates output/provenance; simulator reference export now uses complete envelopes. Updated Docker context, package data and pinned jsonschema 4.25.1 / pyproj 3.7.2; Pydantic models remain future work rather than a second competing contract definition.

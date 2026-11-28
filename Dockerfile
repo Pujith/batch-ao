@@ -4,7 +4,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY schemas ./schemas
+COPY config ./config
 COPY core ./core
 COPY adapters ./adapters
 USER 10001:10001
-CMD ["python", "-m", "adapters.condense.worker"]
+CMD ["python", "-m", "adapters.condense.app"]

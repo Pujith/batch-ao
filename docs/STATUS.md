@@ -1,35 +1,33 @@
 # Delivery status — 29 November 2026 (IST)
 
-## Latest increment — contracts and directed matching
+## Verified or reported live
 
-- Documentation refresh committed/pushed as d69eb78 before implementation.
-- Added six Draft 2020-12 contracts (position, normalized position, reference segment, matched position, segment traffic, simulator control), executable fixtures, semantic validation, pure directed matching and an offline CLI. Position normalization validates input/output and retains source provenance. Simulator references now use complete envelopes.
-- Verification: 27 tests passed locally; offline generator -> normalizer -> matcher processed all 1,108 positions (1,100 matched, eight explicit unmatched diagnostics under proposed dev thresholds). This demonstrates fixture behavior, not real-world accuracy. A wheel was built and installed outside the source checkout; all six schemas and the default simulator scenario resolve from the installed package. Tests ran on local Python 3.14; Condense Python 3.12 compatibility of new dependencies remains unverified.
-- Existing Condense 0.0.1 does not include this increment. Docker entrypoint remains normalization; new runtime deps/schema files require rebuilding. Matching state is in memory, requires ordered inputs and has no durable replay/late-correction adapter yet.
+- User screenshots show road-qi-v2 Transform version 0.0.2 Running. User supplied normalizer_started/position_output_confirmed logs and broker output records: 90 km/h -> 25 m/s, then UI-published ui-test-001 at 72 km/h -> 20 m/s with source producer/ID provenance. This establishes live normalization behavior; exact deployed image SHA and older instance status were not independently inspected.
+- User confirmed assigned prefix batch-ao_ and SASL_PLAINTEXT. Broker UI exposes Messaging Publish Message and Batch fetch; the Applications editor does not expose the documented Test Your Application controls. Credentials remain private. The earlier Dockerfile discovery/error and missing-topic reports are historical; exact provisioning steps were not reported.
+- Earlier implementation/docs commits d69eb78 and ecf933b were pushed successfully. The current increment is prepared for the user-authorized follow-up push.
 
-## Evidence and completed work
+## Current increment
 
-- Verified in source: deterministic offline simulator, position validation, Kafka normalization worker, Python 3.12 Dockerfile and pinned confluent-kafka dependency. Current verification includes 27 local tests and the 1,108-event offline matching proof.
-- User supplied Condense screenshots: Python 3.12.14 development runtime; road-qi Transform version 0.0.1 has Build Complete and Published badges. A subsequent deployed instance shows Error. Neither successful Kafka processing nor the reason for that runtime error has been established.
-- The missing-Dockerfile publish blocker is resolved according to the user and subsequent successful build screenshot. Exact remote folder changes were not verified. Do not repeat the earlier speculative parent-folder fix as a pending task.
-- Commit 9d45557 added the ten-variable import template and instructions; its push to main succeeded. Template keys/types match the sample downloaded from Condense. Live import and populated runtime values remain unverified.
-- User reports a friend is setting up Kafka. Broker/authentication, assigned prefix, topic provisioning and permissions remain integration dependencies, not confirmed values.
+- Added paced, continuous synthetic Kafka publishing, finite accelerated cycles, bounded retries, private password prompting, clock/lifecycle output and graceful interruption. Separate control topic; no ground truth enters inference topics.
+- Added a matching deployment role in the shared image, default-normalize backward compatibility, versioned truth-free geometry and role-specific JSON environment declarations.
+- Matching reconstructs from complete retained single-partition input on assignment, suppresses output for committed history, dedupes normalized retries and acknowledges output before committing new input. Fingerprinted consumer groups isolate incompatible geometry/parameter/topic changes. Missing/truncated history, offset gaps and a 100,000-record budget fail closed. Invalid/late/equal-time records are counted/dropped; unsupported revisions do not fabricate matches.
+- Normalizer and matcher now emit idle heartbeats and symbolic Kafka error codes. Required topics are preflighted; synchronous commit results are checked for per-partition errors. No raw passwords or broker error text are logged by application diagnostics.
 
-## Work split and next steps
+## Validation and limits
 
-| Owner/workstream | Next work | Completion evidence |
-| --- | --- | --- |
-| Friend — Kafka setup | Establish endpoint reachable from deployed Condense workers, protocol/auth, assigned prefix and topic/group permissions; provision approved raw/normalized topics | Connection configuration entered privately; worker can consume and publish |
-| Application/config | Import variable declarations, verify runtime fields, supply values, update published version if required | Required variables available to running worker; inspect logs to resolve Error |
-| Broker-independent development | Initial contracts/fixtures and directed matching implemented locally; next implement journey/pass and slowdown logic against the accepted build spec | 27 tests and offline proof; truth kept separate, no real-road accuracy claim |
-| Stateful integration gate | Prove durable store/recovery and replay handling before wiring stateful scoring into production deployment | Restart/replay test preserves state and handles duplicate events correctly |
-| Simulator ingress | Add Kafka publishing/pacing/retries to existing local generator | Known fixture event IDs appear in raw input and normalized output |
-| Later app views | Build API/UI against clearly labelled synthetic processed-output fixtures once contracts stabilize | UI consumes decision contracts; processing/ranking stays on Condense |
+42 tests passed locally on Python 3.14, including publisher pacing/control/retry/stop behavior; 1,108 raw -> normalize -> match records; restart reconstruction at offset 500; crash before delivery/after delivery before commit; duplicates, invalid/late inputs, history loss/budget and Kafka assignment callback integration. Uninterrupted fixture produces 1,100 matches and eight explicit unmatched observations. Kafka transport is represented by test doubles; installed confluent-kafka types are used for callback wiring. A wheel was built/installed outside the checkout; publisher imports, all six schemas and the truth-free matching bundle resolve. These results do not prove live broker/rebalance behavior or real-road accuracy.
 
-Suggested next development task: journey/pass contracts, stop-separated statistics and slowdown observations. Initial contracts and directed matching are implemented as described above. Kafka setup need not block those tasks; it still blocks the live pipeline proof. The current worker normalizes positions only and does not calculate RQI.
+Docker CLI exists but access to its daemon socket is denied in this session. No Docker build or live deployment was performed for this increment. New publisher/matching behavior and retained-input recovery require actual Condense verification. Pure matching is local-area, uses proposed development thresholds and does not infer physical road damage.
 
-## Remaining scope
+## Next steps / ownership
 
-Remaining wire contracts, deployed matching adapter, journey/pass state, live traffic context, slowdown evidence and RQI, durable checkpoints/outbox/replay handling, route ranking/alerts, simulator Kafka ingress, BFF materialization and frontend are not implemented. PostgreSQL reachability and native geospatial dependency compatibility are unverified. Build success does not prove state durability, broker access or physical road-condition accuracy.
+| Workstream | Next action |
+| --- | --- |
+| Condense deployment | Build next unused version; keep normalization and deploy one matching instance with ROAD_QI_STAGE=match |
+| Kafka setup | Provision/verify four one-partition topics and prefixed group permissions; preserve normalized history from offset zero |
+| Simulation | Run one finite accelerated cycle, inspect normalized/matched output, then continuous mode |
+| Recovery gate | Restart matcher on broker, verify committed prefix is reconstructed without republishing, then verify new output and stable duplicate IDs across interruption |
+| Core algorithm | Journey/pass contracts and stop-separated statistics, slowdown evidence, traffic context and RQI |
+| Later app | Durable production checkpoints/outbox, full clock/watermark finalization, route/alert logic, BFF and frontend |
 
-The accepted scope remains docs/CONFIGURE26_BUILD_SPEC.md. No feature priorities were removed by this status update. Do not store credentials in documentation or git.
+The current retained-log reconstruction is a bounded prototype recovery strategy, not a production checkpoint/outbox implementation. See [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md) for constraints, commands and acceptance evidence. Accepted build specification remains unchanged.

@@ -1,23 +1,12 @@
 # Platform integration gates — updated 29 November 2026 (IST)
 
-See [STATUS.md](STATUS.md) for the full work split and evidence boundaries.
+User logs and output records confirm live normalization. Continuous publisher and Kafka matching are now implemented and locally tested; live deployment/recovery remain gates. See [STATUS.md](STATUS.md) and [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).
 
-## Established
+1. Build/publish the new shared-image entrypoint, retaining existing normalization by default and selecting ROAD_QI_STAGE=match only for the separate matching deployment. Verify actual build checkout/context and source version.
+2. Verify four one-partition topics, allowed prefixed consumer groups (including the matcher's config-fingerprint suffix) and metadata/read/write/commit access. Keep normalized input uncompacted and fully retained from offset zero. No application code provisions topics.
+3. Start finite publisher test from the Condense development terminal; check raw -> normalized -> matched outputs and clock records. Then verify continuous/accelerated modes and stop behavior on the actual broker. Editor/deployed runtime environment inheritance is not assumed.
+4. Prove assignment/restart reconstruction and at-least-once output identity on Condense. Local tests cover delivery/commit crashes, but do not prove broker recovery. Never truncate history/reset offsets to bypass a matching failure.
+5. Resolve durable production state/checkpoints/outbox, bounded dedupe and multi-partition processing before expanding beyond the 100,000-record single-partition prototype. Ordered input is required; late corrections and watermark/reordering are not yet integrated. Clock ended is not a downstream flush barrier.
+6. Confirm resource utilization, connector/topic budget, supported native wheels/runtime and later BFF access. Local tests use Python 3.14; the deployment image is Python 3.12. Docker socket access is denied locally, so no container build/live test was performed here.
 
-- Python 3.12.14 development runtime was shown in the user’s Condense terminal screenshot.
-- Root Dockerfile runs `python -m adapters.condense.worker`; requirements pin confluent-kafka 2.16.0.
-- User-supplied screenshots show road-qi 0.0.1 built and published as a Transform; a later deployed instance shows Error. Missing-Dockerfile discovery is no longer the active blocker. Exact remote build-root correction was not independently verified.
-- The JSON variable template in deploy/condense matches the sample downloaded from the application editor. Successful live import is not yet confirmed.
-
-## Open gates
-
-1. Friend is setting up Kafka (user-reported). Confirm broker endpoint accessible inside Condense, protocol/authentication and exact assigned resource prefix. Determine approved topic and group permissions; choose/provision distinct raw and normalized topics. Never infer prefix from display name.
-2. Import application variable declarations via Add Variables > Upload JSON. Check preview/save behavior, preserve built-in title, and ensure all worker-required fields reach the running instance. If the platform requires a new version, publish/select 0.0.2. Keep actual values private.
-3. Inspect runtime logs to determine the existing Error. Missing variables are plausible, not confirmed. Prove one synthetic raw-position event becomes a normalized output with identity/time preserved.
-4. Add simulator Kafka ingress; the current generator writes local files only. Verify external producer connectivity separately from the worker’s internal broker endpoint.
-5. Confirm multi-topic IO, native geospatial wheels, termination/restart behavior, resource limits and connector counting. Build success alone does not verify those.
-6. Prove reachable durable state/storage (or supported platform state) and restart/replay consistency before deploying stateful scoring. Establish downstream BFF consumer access. The current stateless normalization worker cannot establish stateful recovery.
-
-Initial contracts, deterministic fixtures and directed matching core are implemented; see CONTRACTS_AND_MATCHING.md. Remaining contracts and journey/slowdown code can progress while these gates are resolved. New jsonschema/pyproj dependencies and packaged schemas require a fresh Condense image build; do not assume 0.0.1 contains them. Keep core processing on Condense and preserve the accepted build-spec scope. Code changes require synchronization and a new build/publication; local edits do not update a deployed image.
-
-Official workflow reference: https://docs.zeliot.in/condense/condense-app-getting-started/applications
+No processing has moved outside Condense to bypass the architecture. The publisher generates source data; normalization/matching are intended to execute as Condense workers. Core pass/slowdown/RQI/route/alert stages remain to implement under the accepted scope.

@@ -68,5 +68,12 @@
     "mandatory": false,
     "default_value": "",
     "about_variable": "Optional CA certificate path inside the running container; leave empty unless provided."
+  },
+  {
+    "env_name": "ROAD_QI_STAGE",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "normalize",
+    "about_variable": "normalize for existing raw-to-normalized worker; match for normalized-to-matched deployment."
   }
 ]

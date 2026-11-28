@@ -11,9 +11,12 @@ import logging
 import os
 import signal
 import sys
+import time
 
 from core.events import utc_text, validate_position
 from core.contracts import validate
+
+from adapters.condense.kafka_config import check_resources, connection_settings, error_label, commit_confirmed, ConfigurationError, ensure_topics
 
 LOG = logging.getLogger(__name__)
 
@@ -35,31 +38,10 @@ def normalize(event):
 
 
 def settings(env):
-    required = ("KAFKA_BOOTSTRAP_SERVERS", "KAFKA_SECURITY_PROTOCOL", "KAFKA_TOPIC_PREFIX",
-                "KAFKA_INPUT_TOPIC", "KAFKA_OUTPUT_TOPIC", "KAFKA_CONSUMER_GROUP")
-    missing = [key for key in required if not env.get(key, "").strip()]
-    if missing:
-        raise ValueError("missing environment variable names: " + ", ".join(missing))
-    prefix = env["KAFKA_TOPIC_PREFIX"]
-    for key in ("KAFKA_INPUT_TOPIC", "KAFKA_OUTPUT_TOPIC", "KAFKA_CONSUMER_GROUP"):
-        if not env[key].startswith(prefix):
-            raise ValueError(f"{key} must start with assigned prefix")
-    if env["KAFKA_INPUT_TOPIC"] == env["KAFKA_OUTPUT_TOPIC"]:
-        raise ValueError("input and output must differ to avoid feedback loop")
-    protocol = env["KAFKA_SECURITY_PROTOCOL"]
-    if protocol not in {"PLAINTEXT", "SSL", "SASL_PLAINTEXT", "SASL_SSL"}:
-        raise ValueError("unsupported security protocol")
-    config = {"bootstrap.servers": env["KAFKA_BOOTSTRAP_SERVERS"], "security.protocol": protocol}
-    if protocol.startswith("SASL"):
-        for name in ("KAFKA_SASL_MECHANISM", "KAFKA_SASL_USERNAME", "KAFKA_SASL_PASSWORD"):
-            if not env.get(name):
-                raise ValueError(f"missing environment variable name: {name}")
-        config.update({"sasl.mechanism": env["KAFKA_SASL_MECHANISM"],
-                       "sasl.username": env["KAFKA_SASL_USERNAME"],
-                       "sasl.password": env["KAFKA_SASL_PASSWORD"]})
-    if env.get("KAFKA_SSL_CA_LOCATION"):
-        config["ssl.ca.location"] = env["KAFKA_SSL_CA_LOCATION"]
-    return config
+    check_resources(env, ('KAFKA_INPUT_TOPIC', 'KAFKA_OUTPUT_TOPIC', 'KAFKA_CONSUMER_GROUP'))
+    if env['KAFKA_INPUT_TOPIC'] == env['KAFKA_OUTPUT_TOPIC']:
+        raise ConfigurationError('input and output must differ to avoid feedback loop')
+    return connection_settings(env)
 
 
 def publish_confirmed(producer, topic, event):
@@ -79,10 +61,10 @@ def handle_message(message, consumer, producer, output_topic):
         # Deliberate invalid-message policy for the spike: count/log and drop.
         # Never log the actual event, broker credentials or raw exception text.
         LOG.warning("invalid_position_dropped")
-        consumer.commit(message=message, asynchronous=False)
+        commit_confirmed(consumer, message)
         return False
     publish_confirmed(producer, output_topic, event)
-    consumer.commit(message=message, asynchronous=False)
+    commit_confirmed(consumer, message)
     LOG.info("position_output_confirmed")
     return True
 
@@ -105,16 +87,24 @@ def run_kafka():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
+        ensure_topics(consumer, [os.environ["KAFKA_INPUT_TOPIC"], os.environ["KAFKA_OUTPUT_TOPIC"]])
         consumer.subscribe([os.environ["KAFKA_INPUT_TOPIC"]])
-        LOG.info("normalizer_started")
+        LOG.info("normalizer_started; subscription_requested_not_readiness")
+        counts = {"in": 0, "out": 0, "dropped": 0}
+        heartbeat = time.monotonic()
         while not stopping:
             message = consumer.poll(1)
+            if time.monotonic() - heartbeat >= 30:
+                LOG.info("normalizer_heartbeat in=%s out=%s dropped=%s", counts['in'], counts['out'], counts['dropped'])
+                heartbeat = time.monotonic()
             if message is None:
                 continue
             if message.error():
-                LOG.warning("kafka_poll_error")
+                LOG.warning("kafka_poll_error code=%s", error_label(message.error()))
                 continue
-            handle_message(message, consumer, producer, os.environ["KAFKA_OUTPUT_TOPIC"])
+            counts['in'] += 1
+            success = handle_message(message, consumer, producer, os.environ["KAFKA_OUTPUT_TOPIC"])
+            counts['out' if success else 'dropped'] += 1
     finally:
         producer.flush(15)
         consumer.close()
@@ -124,15 +114,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("kafka", "stdio"), default="kafka")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s",
+                        stream=sys.stderr if args.mode == "stdio" else sys.stdout)
     try:
         if args.mode == "stdio":
             for line in sys.stdin:
                 print(json.dumps(normalize(json.loads(line)), allow_nan=False))
         else:
             run_kafka()
-    except Exception:
-        LOG.error("normalizer_failed; inspect configuration/connectivity without exposing secrets")
+    except Exception as error:
+        LOG.error("normalizer_failed type=%s; inspect configuration/connectivity", type(error).__name__)
+        if isinstance(error, ConfigurationError):
+            LOG.error("%s", error)
+        elif isinstance(error, RuntimeError) and str(error) in {"required_topic_unavailable", "input_offset_commit_unconfirmed", "output delivery unconfirmed; input offset must not advance"}:
+            LOG.error("%s", error)
         raise SystemExit(1)
 
 

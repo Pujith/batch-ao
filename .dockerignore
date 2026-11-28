@@ -5,8 +5,9 @@
 !core/**
 !adapters/
 !adapters/**
-**/__pycache__/
-**/*.pyc
-
 !schemas/
 !schemas/**
+!config/
+!config/**
+**/__pycache__/
+**/*.pyc

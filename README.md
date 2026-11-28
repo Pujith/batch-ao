@@ -3,6 +3,7 @@
 Implementation base: [build specification](docs/CONFIGURE26_BUILD_SPEC.md).
 Technology decisions: [TECH_STACK.md](docs/TECH_STACK.md).
 Current delivery status and work split: [STATUS.md](docs/STATUS.md).
+Continuous publisher and matching deployment: [STREAMING_RUNBOOK.md](docs/STREAMING_RUNBOOK.md).
 
 ## First working increment
 
@@ -31,7 +32,7 @@ The same scenario, seed and run ID reproduce vehicle signals/event IDs. Operatio
 
 Implemented: deterministic scenario generation, formal schemas for position/normalized position/reference/matched position/traffic/clock events, typed validation, directed polyline matching with continuity/hysteresis, metric-distance geometry, isolated truth and correctness tests. See [CONTRACTS_AND_MATCHING.md](docs/CONTRACTS_AND_MATCHING.md) for contracts, fixtures, runnable offline matching and limitations.
 
-Not implemented yet: the remaining health/pass/RQI/hazard/route/job wire contracts, simulator traffic/control publishing, Kafka position publishing/pacing/retries, stateful scoring, durable replay/checkpoint integration, route ranking, API or UI. The matcher requires ordered per-session input and its state is in memory; it is not yet connected to the Kafka entrypoint. Thresholds in config/matching.dev.json are proposed fixtures, not validated production values. Simulator acceleration/braking dynamics and realistic GPS noise remain future refinements.
+Not implemented yet: the remaining health/pass/RQI/hazard/route/job wire contracts, traffic publishing, stateful scoring, production durable checkpoints/outbox and full watermark integration, route ranking, API or UI. The new Kafka matching role reconstructs state from complete retained single-partition input before processing new records. It requires ordered per-session events and stops on history loss or its 100,000-record budget. It is locally transport-tested, not yet live-deployed. Thresholds in config/matching.dev.json are proposed fixtures, not validated production values. Simulator acceleration/braking dynamics and realistic GPS noise remain future refinements.
 
 jsonschema 4.25.1 and pyproj 3.7.2 are pinned for this increment; full transitive lockfiles and Condense compatibility of the new dependencies remain to verify. The simulator's segments.jsonl now contains formal reference envelopes; regenerate earlier partial-reference exports.
 
@@ -39,7 +40,7 @@ jsonschema 4.25.1 and pyproj 3.7.2 are pinned for this increment; full transitiv
 
 ### Normalization worker (second increment)
 
-Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and pinned dependencies in `requirements.txt`; schemas are included in the image context. The new contracts/dependencies require a fresh Condense build/publication. Build context must be the repository root. This is a normal Kafka worker container. User-supplied Condense screenshots show version `0.0.1` as Transform, Published and Build Complete; a later deployment screenshot shows Error. The missing-Dockerfile blocker is resolved, but the exact remote folder correction was not independently verified. Live Kafka input/output and runtime health remain unverified.
+Root `Dockerfile` starts `python -m adapters.condense.app` using Python 3.12 and pinned dependencies in `requirements.txt`; schemas and truth-free matching configuration are included in the image context. ROAD_QI_STAGE defaults to normalize; match selects the separate normalized-to-matched Kafka role. The new contracts/dependencies require a fresh Condense build/publication. Build context must be the repository root. This is a normal Kafka worker container. User-supplied screenshots show road-qi-v2 version 0.0.2 Running; user-pasted output confirms live normalization, speed conversion and new source-provenance fields. The missing-Dockerfile blocker is resolved, but the exact remote folder correction was not independently verified. That live proof covers normalization only; the new continuous publisher and matching role still need live integration/restart verification.
 
 The worker validates our existing position envelope, preserves source identity/event time, stamps receipt/processing times and adds `payload.speed_mps`. It does not compute road scores yet. In addition to authentication variables in `.env.example`, configure **our worker's** variables below through Condense's environment panel; these are not claimed platform-provided names:
 
@@ -54,7 +55,7 @@ The worker validates our existing position envelope, preserves source identity/e
 | `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` | Required for SASL, taken from organizer configuration |
 | `KAFKA_SSL_CA_LOCATION` | Optional mounted CA certificate path |
 
-Pre-create only approved topics within the assigned limits; do not guess the prefix from the workspace name. Broker reachability, authentication, certificates and deployment environment names are not yet tested. Never commit values. The worker does not automatically load `.env` files.
+Pre-create only approved topics within the assigned limits; do not guess the prefix from the workspace name. Live normalization broker access and environment mapping are confirmed by user-supplied output. New publisher/matching access and certificate variants remain to verify. Never commit values. The worker does not automatically load `.env` files.
 
 Offline transformation check (after installing project dependencies):
 
@@ -64,7 +65,7 @@ python3 -m adapters.condense.worker --mode stdio < sim/output/highway-demo-001/p
 
 Kafka mode uses explicit input-offset commits after confirmed output delivery. Invalid records are logged by category without payloads and deliberately dropped/committed. Unconfirmed output fails the process without committing that input, allowing replay on restart. A crash between delivery and offset commit can duplicate output; the event ID is preserved for downstream deduplication. Producer idempotence does not provide end-to-end exactly-once semantics. The Kafka client handles reconnect/retry; sustained delivery failure requires the deployment supervisor/operator to restart the failed process. No stateful recovery claim is made for this stateless normalization spike.
 
-The `road-qi` custom Transform has been built and published. Import [road-qi-variables.json](deploy/condense/road-qi-variables.json) in the application editor through Add Variables > Upload JSON, then inspect/save the declarations and supply assigned runtime values privately. See the [import guide](deploy/condense/README.md) and [remaining platform gates](docs/OPEN_ITEMS.md). The template is based on Condense’s downloaded sample; successful live import remains unverified.
+The `road-qi` custom Transform has been built and published. Import [road-qi-variables.json](deploy/condense/road-qi-variables.json) in the application editor through Add Variables > Upload JSON, then inspect/save the declarations and supply assigned runtime values privately. See the [import guide](deploy/condense/README.md) and [remaining platform gates](docs/OPEN_ITEMS.md). The template is based on Condense’s downloaded sample; the user confirmed live import and normalization. New role declarations require the next build/deployment.
 
 Core processing and decisions will run in Condense. The local dry run is only for data generation/testing; the BFF will only consume processed decisions. Follow the connector budget in the build specification.
 
@@ -73,3 +74,9 @@ Core processing and decisions will run in Condense. The local dry run is only fo
 `.env.example` lists the connection-variable names; set values only in a local ignored environment file or the Condense secret/environment panel. No credentials are required for the current dry run. The Kafka prefix must be the assigned value, not inferred from the workspace display name.
 
 All generated data is synthetic. Existing simulator samples in `data/` are reference material. AI assistance and validation are recorded in [AI_USAGE.md](docs/AI_USAGE.md).
+
+## Continuous publishing and matching
+
+`python -m sim.publish --cycles 0 --speedup 1` publishes continuously after installing `.[kafka]` and configuring the assigned connection, raw topic and KAFKA_CONTROL_TOPIC in that terminal. It prompts for a missing SASL password. Use `--cycles 1 --speedup 10` for a finite first test. Run/cycle IDs are unique; retries preserve event IDs and signals use scenario time. Ground truth is never published to inference topics.
+
+Deploy a separate instance of the same image with ROAD_QI_STAGE=match, normalized input, matched output and a separate group base. The matcher appends a configuration fingerprint to the group and reconstructs retained input from offset 0 on assignment. Single partition/replica, immutable full input history, and ordered events are explicit prototype limits. It does not calculate RQI. See [STREAMING_RUNBOOK.md](docs/STREAMING_RUNBOOK.md) for the four-topic plan, import templates, exact setup/inspection commands and recovery tests.

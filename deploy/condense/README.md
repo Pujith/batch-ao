@@ -9,4 +9,10 @@
 5. Set CA location only if a CA file is available inside the deployed container. DATABASE_URL is not used by this worker.
 6. Save the declarations. If Condense requires a new published version to expose them, build/publish 0.0.2 and select that version for the existing road-qi deployment. Verify the fields are present, enter runtime values, then restart/redeploy and inspect logs.
 
-Do not commit populated credentials or a filled-in copy of this template. The file has been checked against the downloaded sample structure and worker settings; a successful live import and deployment remain to be verified.
+Do not commit populated credentials or a filled-in copy of this template. The file has been checked against the downloaded sample structure and worker settings; the user subsequently confirmed a successful live normalization deployment. The new role field and matching deployment still need verification.
+
+## New streaming roles
+
+road-qi-variables.json now adds ROAD_QI_STAGE=normalize for the backward-compatible normalizer. road-qi-matching-variables.json has ROAD_QI_STAGE=match; use it for a separate deployment with normalized input, matched output and a different consumer-group base. Templates contain no credentials or assigned values. Preserve existing secrets/title when updating declarations.
+
+The publisher also needs KAFKA_CONTROL_TOPIC in its terminal environment; that variable is not read by either worker. See ../../docs/STREAMING_RUNBOOK.md for the complete four-topic setup, new image publication and live restart acceptance steps.
