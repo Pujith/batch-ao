@@ -7,9 +7,9 @@
 3. Supply the assigned broker, security protocol, prefix, input/output topics and consumer group in Condense. Topics and group must start with the exact assigned prefix; input and output topics must differ. Create or select authorized topics through the workspace tooling as needed.
 4. For SASL protocols, also supply mechanism, username and password. Those fields are optional in the form because non-SASL protocols do not require them; the worker enforces the conditional requirement.
 5. Set CA location only if a CA file is available inside the deployed container. DATABASE_URL is not used by this worker.
-6. Save the declarations. If Condense requires a new published version to expose them, build/publish 0.0.2 and select that version for the existing road-qi deployment. Verify the fields are present, enter runtime values, then restart/redeploy and inspect logs.
+6. Save the declarations. If Condense requires a new published version to expose them, build/publish the next unused version and select it for the existing road-qi deployment. Verify the fields are present, enter runtime values, then restart/redeploy and inspect logs.
 
-Do not commit populated credentials or a filled-in copy of this template. The file has been checked against the downloaded sample structure and worker settings; the user subsequently confirmed a successful live normalization deployment. The new role field and matching deployment still need verification.
+Do not commit populated credentials or a filled-in copy of this template. The file has been checked against the downloaded sample structure and worker settings; the user subsequently confirmed a successful live normalization deployment. Later matcher-specific logs and fetched matched-v2 output confirm the match role works for one live test; continuous/restart verification remains outstanding. See ../../docs/TEAM_HANDOFF.md for names, bindings and evidence.
 
 ## New streaming roles
 

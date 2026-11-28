@@ -1,5 +1,13 @@
 # AI assistance disclosure
 
+## 29 November 2026 — live matching verification and team handoff
+
+- Tool: OpenAI ChatGPT/Codex. Updated TEAM_HANDOFF, README, STATUS, STREAMING_RUNBOOK, CONDENSE_MAPPING, OPEN_ITEMS and environment import guide for teammate/AI onboarding and current live evidence. No application behavior changed; simulator/restart work deferred by owner.
+- User logs and broker screenshot/full JSON confirm ui-test-005 -> stored matched_position on matched-v2 partition 0 offset 0, preserving provenance, 72 km/h -> 20 m/s and HW_APPROACH east synthetic match. Missing GPS/altitude evidence remains explicit; quality 0.5 is heuristic. Exact live SHA/full environment and saved retention settings were not independently inspected.
+- Recorded two-partition fix 1f7ba9c already pushed, wrong-role heartbeat diagnosis, missing-history guard and reported 30-minute retention, advised fresh topic/binding recovery, seven-day development recommendation and persistent checkpoint limitation. Original topics/offsets were not deleted/reset by the assistant.
+- Corrected assistant-authored raw UI sample missing required ingested_at/processed_at. Corrected sample succeeded live. Earlier assumption equal displayed first/last offsets meant empty was too strong: matched UI showed 0/0 and Size=1, then fetched the record. Temporary zero-fetch/live-viewer cause remains unknown; no portal bug is established.
+- Documentation verification: parsed embedded smoke-test JSON and checked required keys against current schemas, checked local Markdown links and whitespace/diff. No new application tests or broker changes for this docs-only update. Prior implementation validation remains 47 local tests with broker doubles, not live continuous/restart proof. No credentials recorded.
+
 ## 29 November 2026 — two-partition deployment compatibility fix
 
 - User reported two partitions on normalized and matched topics; screenshot shows matcher version 0.0.4 Error and a protocol string mistakenly placed in optional CA path. The single-partition guard was a prototype limit introduced by the prior increment.

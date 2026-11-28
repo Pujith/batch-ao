@@ -1,40 +1,36 @@
 # Delivery status — 29 November 2026 (IST)
 
-## Verified or reported live
+Read [TEAM_HANDOFF.md](TEAM_HANDOFF.md) first for teammate/AI onboarding, role explanations and the documentation map.
 
-- User screenshots show road-qi-v2 Transform version 0.0.2 Running. User supplied normalizer_started/position_output_confirmed logs and broker output records: 90 km/h -> 25 m/s, then UI-published ui-test-001 at 72 km/h -> 20 m/s with source producer/ID provenance. This establishes live normalization behavior; exact deployed image SHA and older instance status were not independently inspected.
-- User confirmed assigned prefix batch-ao_ and SASL_PLAINTEXT. Broker UI exposes Messaging Publish Message and Batch fetch; the Applications editor does not expose the documented Test Your Application controls. Credentials remain private. The earlier Dockerfile discovery/error and missing-topic reports are historical; exact provisioning steps were not reported.
-- Earlier implementation/docs commits d69eb78 and ecf933b were pushed successfully. The streaming increment was pushed as 490400b. User subsequently attempted matcher 0.0.4; a two-partition compatibility fix is being prepared.
+## Verified live evidence
 
-## Current deployment feedback and fix
+User logs plus broker screenshot/full JSON now confirm a single synthetic raw -> normalize -> directed match -> stored Kafka result. Corrected input ui-test-005 became a matched_position with source identity preserved and 72 km/h converted to 20 m/s. Matcher output is visible on batch-ao_-positions-matched-v2, partition 0 offset 0, key TRUCK_001. It matches HW_APPROACH east on synthetic-highway-v1, with distance zero and heuristic quality 0.5; GPS quality is unknown and gradient unavailable. This is synthetic development matching, not real-road accuracy or RQI proof.
 
-- User confirms normalized and matched topics have two partitions each. Screenshot shows road-qi-matcher Transform/image 0.0.4 in Error with expected topic bindings and stage=match. The prior single-partition guard explains the fatal partition error.
-- Updated matching to maintain independent state/offset replay per assigned partition. Configuration fingerprint includes partition counts; CRC32 asset-key ownership is enforced and all producers explicitly select consistent partitioning. The publisher no longer rejects multiple partitions. Preserve topic history and counts; do not delete/recreate topics.
-- Screenshot also set KAFKA_SSL_CA_LOCATION to the protocol string. It should be blank for SASL_PLAINTEXT. Client now ignores optional CA paths for non-TLS protocols. The coordinator SASL/transport error remains unverified and may need separate diagnosis.
-- 47 tests pass locally, including multi-partition full-stream/replay with regressing cross-partition time, distinct-commit assignment, mispartitioned-key, layout-change and CA/protocol regressions. New image/live matching proof still outstanding.
+Normalizer logs are currently labelled road-qi by the user; earlier screenshots used road-qi-v2 (0.0.2). road-qi-matcher is a separate Transform selected with ROAD_QI_STAGE=match in the shared image. Latest logs confirm two input/output partitions, both assigned, effective group batch-ao_-matcher-v1-d38f32e36c14; partition 0 received/published one event with next_offset=1 and no drops. Partition 1 idle is expected for this key. Exact latest image tags/SHA and full runtime environment inventory were not independently inspected.
 
-## Previous streaming increment
+Broker UI supports Publish Message, Batch fetch and Live subscription. Applications Publish Application builds/publishes code, not messages; Test Your Application is absent in the observed editor. Batch fetch eventually returned the matched record after earlier zero results; cause unknown. No portal defect is established. Credentials remain private.
 
-- Added paced, continuous synthetic Kafka publishing, finite accelerated cycles, bounded retries, private password prompting, clock/lifecycle output and graceful interruption. Separate control topic; no ground truth enters inference topics.
-- Added a matching deployment role in the shared image, default-normalize backward compatibility, versioned truth-free geometry and role-specific JSON environment declarations.
-- Matching reconstructs from complete retained input independently per partition on assignment, suppresses output for committed history, dedupes normalized retries and acknowledges output before committing new input. Fingerprinted consumer groups isolate incompatible geometry/parameter/topic changes. Missing/truncated history, offset gaps and a 100,000-record per-partition budget fail closed. Invalid/late/equal-time records are counted/dropped; unsupported revisions do not fabricate matches.
-- Normalizer and matcher now emit idle heartbeats and symbolic Kafka error codes. Required topics are preflighted; synchronous commit results are checked for per-partition errors. No raw passwords or broker error text are logged by application diagnostics.
+## Deployment troubleshooting outcome
 
-## Validation and limits
+- Two-partition compatibility fix 1f7ba9c was pushed after streaming increment 490400b. Independent replay/state and CRC32 key routing replace the old single-partition guard. Normalizer heartbeats under a matcher title initially indicated wrong runtime role; subsequent matching logs/output establish actual matching behavior.
+- Original normalized topic began at offset 3 and failed matching_history_missing. Reported retention was 30 minutes. Recovery guidance was fresh normalized-v2/matched-v2 topics, coordinated bindings, fresh source runs and seven-day retention if permitted. Matched-v2 output is screenshot-confirmed; actual saved retention and full binding inventory remain to verify. Preserve existing topics/offsets. See runbook for recovery prerequisites.
+- First assistant-provided raw sample omitted required ingested_at/processed_at and was dropped; corrected ui-test-005 succeeded. Raw invalid records remain visible on the raw topic even after deliberate drop/commit.
+- Optional CA field must be blank for current SASL_PLAINTEXT configuration, not the protocol string. Client ignores optional CA paths for non-TLS. Earlier transport/authentication/reset messages are historical; successful later output is evidence of working delivery then, not a guarantee against recurrence. Pod-deletion events were not inspected.
 
-42 tests passed locally on Python 3.14, including publisher pacing/control/retry/stop behavior; 1,108 raw -> normalize -> match records; restart reconstruction at offset 500; crash before delivery/after delivery before commit; duplicates, invalid/late inputs, history loss/budget and Kafka assignment callback integration. Uninterrupted fixture produces 1,100 matches and eight explicit unmatched observations. Kafka transport is represented by test doubles; installed confluent-kafka types are used for callback wiring. A wheel was built/installed outside the checkout; publisher imports, all six schemas and the truth-free matching bundle resolve. These results do not prove live broker/rebalance behavior or real-road accuracy.
+## Implementation and validation
 
-Docker CLI exists but access to its daemon socket is denied in this session. No Docker build or live deployment was performed for this increment. New publisher/matching behavior and retained-input recovery require actual Condense verification. Pure matching is local-area, uses proposed development thresholds and does not infer physical road damage.
+Implemented: paced continuous/finite synthetic publisher and clock controls; shared-image normalize/match roles; six contracts/fixtures; directed synthetic geometry matching; per-partition retained-input reconstruction/dedupe; output acknowledgement before synchronous input commit; fingerprinted group namespaces; idle heartbeats and topic/layout checks.
 
-## Next steps / ownership
+47 tests passed locally for 1f7ba9c on Python 3.14, including 1,108-event transport flow (1,100 matches/eight unmatched), replay at offset 500, two-partition four-vehicle replay/callback/routing checks, delivery/commit failures, schema and publisher behavior. Transport tests use broker doubles and installed confluent-kafka types. A wheel installed outside the checkout resolved schemas and reference bundles. Local Docker daemon access was denied; Condense operation is supported by user-supplied evidence. No new application tests were needed for this documentation-only update.
 
-| Workstream | Next action |
-| --- | --- |
-| Condense deployment | Build next unused version; keep normalization and deploy one matching instance with ROAD_QI_STAGE=match |
-| Kafka setup | Provision/verify four topics with verified fixed partition counts and prefixed group permissions; preserve normalized history from offset zero |
-| Simulation | Run one finite accelerated cycle, inspect normalized/matched output, then continuous mode |
-| Recovery gate | Restart matcher on broker, verify committed prefix is reconstructed without republishing, then verify new output and stable duplicate IDs across interruption |
-| Core algorithm | Journey/pass contracts and stop-separated statistics, slowdown evidence, traffic context and RQI |
-| Later app | Durable production checkpoints/outbox, full clock/watermark finalization, route/alert logic, BFF and frontend |
+Live continuous simulation, load, rebalance/restart reconstruction and crash duplicate identity remain unverified. Replay requires complete uncompacted input from offset 0, fixed layout and contiguous offsets, and fails at 100,000 records per partition. Retention extension is temporary capacity, not durable checkpoints. No exactly-once claim, production outbox, full watermarks, late revisions, traffic publishing, pass/slowdown/RQI, routes, API or UI yet. Fixed manual test event time was future relative to operational ingestion; do not treat it as latency validation.
 
-The current retained-log reconstruction is a bounded prototype recovery strategy, not a production checkpoint/outbox implementation. See [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md) for constraints, commands and acceptance evidence. Accepted build specification remains unchanged.
+## Next work (deferred by owner)
+
+1. Verify saved retention/bindings and workspace budget; preserve current working deployments.
+2. Run finite simulator cycle, inspect raw/normalized/matched and control outputs, then continuous mode.
+3. Restart matcher with same configuration/group and retained history; prove committed prefix reconstruction without republishing, then continuation and interruption behavior.
+4. Implement journey/pass contracts, stop-separated statistics, slowdown/traffic evidence and RQI under accepted spec.
+5. Add durable recovery, complete clock/watermark finalization and later route/alert/BFF/frontend stages.
+
+Accepted build specification remains unchanged. Detailed operations: [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).

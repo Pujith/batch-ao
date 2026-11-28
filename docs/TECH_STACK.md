@@ -1,6 +1,6 @@
 # Configure26 technology baseline
 
-Recommended 28 November 2026 at the user's request to select the implementation stack. This records the engineering baseline. Update 29 November: user-supplied screenshots show Python 3.12.14 in development and road-qi 0.0.1 built/published; the deployed instance subsequently shows Error. Live Kafka processing, geospatial dependencies and durable storage remain unverified. See [STATUS.md](STATUS.md).
+Selected 28 November 2026 as the engineering baseline. Update 29 November: user logs and fetched matched-v2 output confirm one live Python/Kafka normalization and directed synthetic matching flow. Latest full image/dependency inventory, continuous simulation, live replay recovery and durable storage remain unverified. API/frontend/persistence entries below are planned choices, not implemented deliverables. Current tests use unittest; pytest/Vitest/Playwright remain baseline plans. See [TEAM_HANDOFF.md](TEAM_HANDOFF.md) and [STATUS.md](STATUS.md).
 
 | Layer | Choice | Responsibility |
 | --- | --- | --- |
