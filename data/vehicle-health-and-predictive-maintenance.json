@@ -1,0 +1,163 @@
+[
+    {
+        "schema_version":  "1.0",
+        "event_type":  "vehicle_health",
+        "asset_id":  "TRUCK_001",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "TCU_001",
+        "timestamp":  "2026-11-28T05:56:26.710Z",
+        "make_model":  "Tata Signa 4825",
+        "odometer_km":  185460.538,
+        "engine":  {
+                       "engine_rpm":  1652.77,
+                       "engine_load_pct":  13.55,
+                       "engine_temp_c":  70,
+                       "coolant_temp_c":  65,
+                       "oil_pressure_psi":  48.21,
+                       "oil_temp_c":  60.7,
+                       "oil_level_pct":  94.98
+                   },
+        "cooling":  {
+                        "coolant_level_pct":  86.97
+                    },
+        "intake":  {
+                       "intake_air_temp_c":  50.65,
+                       "intake_manifold_pressure_kpa":  114.16
+                   },
+        "electrical":  {
+                           "battery_voltage":  13.6,
+                           "alternator_voltage":  13.96
+                       },
+        "transmission":  {
+                             "transmission_temp_c":  50
+                         },
+        "brakes":  {
+                       "brake_temp_front_c":  345.59,
+                       "brake_temp_rear_c":  79.03,
+                       "brake_pad_wear_front_pct":  25.47,
+                       "brake_pad_wear_rear_pct":  20.37
+                   },
+        "tyres":  {
+                      "front_left_psi":  95.9,
+                      "front_right_psi":  104.19,
+                      "rear_left_psi":  98.16,
+                      "rear_right_psi":  100.68
+                  },
+        "vibration":  {
+                          "x":  2.16,
+                          "y":  4.13,
+                          "z":  8.25
+                      },
+        "diagnostic_trouble_codes":  [
+
+                                     ]
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "vehicle_health",
+        "asset_id":  "TRUCK_005",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "TCU_005",
+        "timestamp":  "2026-11-28T05:56:27.290Z",
+        "make_model":  "Tata Signa 4825",
+        "odometer_km":  185457.299,
+        "engine":  {
+                       "engine_rpm":  2399.55,
+                       "engine_load_pct":  51.49,
+                       "engine_temp_c":  121.69,
+                       "coolant_temp_c":  113.49,
+                       "oil_pressure_psi":  34.59,
+                       "oil_temp_c":  111.67,
+                       "oil_level_pct":  94.98
+                   },
+        "cooling":  {
+                        "coolant_level_pct":  87.16
+                    },
+        "intake":  {
+                       "intake_air_temp_c":  21.91,
+                       "intake_manifold_pressure_kpa":  143.61
+                   },
+        "electrical":  {
+                           "battery_voltage":  9,
+                           "alternator_voltage":  9
+                       },
+        "transmission":  {
+                             "transmission_temp_c":  125.19
+                         },
+        "brakes":  {
+                       "brake_temp_front_c":  278.31,
+                       "brake_temp_rear_c":  30.31,
+                       "brake_pad_wear_front_pct":  25.44,
+                       "brake_pad_wear_rear_pct":  20.35
+                   },
+        "tyres":  {
+                      "front_left_psi":  95.97,
+                      "front_right_psi":  100.52,
+                      "rear_left_psi":  104.81,
+                      "rear_right_psi":  102.29
+                  },
+        "vibration":  {
+                          "x":  11.84,
+                          "y":  11.27,
+                          "z":  19.18
+                      },
+        "diagnostic_trouble_codes":  [
+                                         "P0217",
+                                         "P0562"
+                                     ]
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "vehicle_health",
+        "asset_id":  "TRUCK_005",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "TCU_005",
+        "timestamp":  "2026-11-28T05:56:27.290Z",
+        "make_model":  "Tata Signa 4825",
+        "odometer_km":  185457.299,
+        "engine":  {
+                       "engine_rpm":  2402.75,
+                       "engine_load_pct":  55.21,
+                       "engine_temp_c":  121.77,
+                       "coolant_temp_c":  113.44,
+                       "oil_pressure_psi":  34.52,
+                       "oil_temp_c":  111.51,
+                       "oil_level_pct":  94.98
+                   },
+        "cooling":  {
+                        "coolant_level_pct":  87.16
+                    },
+        "intake":  {
+                       "intake_air_temp_c":  22.07,
+                       "intake_manifold_pressure_kpa":  144.47
+                   },
+        "electrical":  {
+                           "battery_voltage":  9,
+                           "alternator_voltage":  9.01
+                       },
+        "transmission":  {
+                             "transmission_temp_c":  125.02
+                         },
+        "brakes":  {
+                       "brake_temp_front_c":  277.63,
+                       "brake_temp_rear_c":  30,
+                       "brake_pad_wear_front_pct":  25.44,
+                       "brake_pad_wear_rear_pct":  20.35
+                   },
+        "tyres":  {
+                      "front_left_psi":  95.89,
+                      "front_right_psi":  100.44,
+                      "rear_left_psi":  104.75,
+                      "rear_right_psi":  102.19
+                  },
+        "vibration":  {
+                          "x":  11.94,
+                          "y":  11.35,
+                          "z":  19.32
+                      },
+        "diagnostic_trouble_codes":  [
+                                         "P0217",
+                                         "P0562"
+                                     ]
+    }
+]

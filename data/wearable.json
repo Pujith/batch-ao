@@ -1,0 +1,54 @@
+[
+    {
+        "deviceId":  "wearable-10010",
+        "timestamp":  1795846520,
+        "heartRate":  90,
+        "bloodPressure":  {
+                              "systolic":  130,
+                              "diastolic":  87
+                          },
+        "spo2":  99,
+        "bodyTemperature":  37.2,
+        "steps":  5774,
+        "sleepPhase":  "Light"
+    },
+    {
+        "deviceId":  "wearable-10006",
+        "timestamp":  1795846521,
+        "heartRate":  94,
+        "bloodPressure":  {
+                              "systolic":  119,
+                              "diastolic":  76
+                          },
+        "spo2":  97,
+        "bodyTemperature":  37.3,
+        "steps":  385,
+        "sleepPhase":  "Awake"
+    },
+    {
+        "deviceId":  "wearable-10005",
+        "timestamp":  1795846522,
+        "heartRate":  72,
+        "bloodPressure":  {
+                              "systolic":  112,
+                              "diastolic":  86
+                          },
+        "spo2":  99,
+        "bodyTemperature":  36.5,
+        "steps":  1647,
+        "sleepPhase":  "REM"
+    },
+    {
+        "deviceId":  "wearable-10001",
+        "timestamp":  1795846523,
+        "heartRate":  85,
+        "bloodPressure":  {
+                              "systolic":  130,
+                              "diastolic":  74
+                          },
+        "spo2":  100,
+        "bodyTemperature":  36.7,
+        "steps":  2115,
+        "sleepPhase":  "REM"
+    }
+]

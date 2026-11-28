@@ -1,0 +1,42 @@
+[
+    {
+        "sensorId":  "soil-sensor-003",
+        "location":  "Field B - East",
+        "type":  "TemperatureSensor",
+        "farmName":  "Sunny Hills Farm",
+        "timestamp":  1795846758,
+        "moisture":  31.33,
+        "temperature":  21.59,
+        "pH":  5.6
+    },
+    {
+        "sensorId":  "soil-sensor-005",
+        "location":  "Field C - Center",
+        "type":  "MultiSensor",
+        "farmName":  "Riverbank Farm",
+        "timestamp":  1795846759,
+        "moisture":  17.26,
+        "temperature":  24.5,
+        "pH":  7.36
+    },
+    {
+        "sensorId":  "soil-sensor-002",
+        "location":  "Field A - South",
+        "type":  "MoistureSensor",
+        "farmName":  "Green Valley Farm",
+        "timestamp":  1795846760,
+        "moisture":  29.98,
+        "temperature":  24.84,
+        "pH":  6.21
+    },
+    {
+        "sensorId":  "soil-sensor-003",
+        "location":  "Field B - East",
+        "type":  "TemperatureSensor",
+        "farmName":  "Sunny Hills Farm",
+        "timestamp":  1795846761,
+        "moisture":  25.21,
+        "temperature":  27.38,
+        "pH":  6.12
+    }
+]

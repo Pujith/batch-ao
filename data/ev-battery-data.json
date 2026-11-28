@@ -1,0 +1,94 @@
+[
+    {
+        "schema_version":  "1.0",
+        "event_type":  "ev_battery_telemetry",
+        "asset_id":  "EV_042",
+        "asset_type":  "electric_car",
+        "device_id":  "BMS_042",
+        "timestamp":  "2026-11-28T06:01:06.250Z",
+        "make_model":  "Tata Nexon EV",
+        "odometer_km":  45280.53,
+        "battery":  {
+                        "battery_voltage":  355.11,
+                        "battery_current_amp":  15.15,
+                        "battery_capacity_kwh":  40.5,
+                        "state_of_charge_pct":  67.95,
+                        "state_of_health_pct":  91,
+                        "battery_temp_min_c":  34.26,
+                        "battery_temp_max_c":  39.01,
+                        "battery_temp_avg_c":  36.75,
+                        "cell_voltage_min":  3.682,
+                        "cell_voltage_max":  3.713,
+                        "cell_temp_min_c":  34.26,
+                        "cell_temp_max_c":  39.01,
+                        "battery_cycle_count":  486,
+                        "energy_charged_kwh":  1250.5,
+                        "energy_discharged_kwh":  1182.32
+                    },
+        "charging":  {
+                         "is_charging":  false,
+                         "charging_station_id":  null,
+                         "charging_power_kw":  0,
+                         "charging_voltage":  0,
+                         "charging_current_amp":  0,
+                         "charging_connector_status":  "disconnected"
+                     },
+        "energy":  {
+                       "regen_energy_kwh":  2.4
+                   },
+        "cooling":  {
+                        "battery_coolant_inlet_temp_c":  28.41,
+                        "battery_coolant_outlet_temp_c":  33.38
+                    },
+        "location":  {
+                         "latitude":  12.935094,
+                         "longitude":  77.624712
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "ev_battery_telemetry",
+        "asset_id":  "EV_042",
+        "asset_type":  "electric_car",
+        "device_id":  "BMS_042",
+        "timestamp":  "2026-11-28T06:01:06.251Z",
+        "make_model":  "Tata Nexon EV",
+        "odometer_km":  45280.53,
+        "battery":  {
+                        "battery_voltage":  355.88,
+                        "battery_current_amp":  15.03,
+                        "battery_capacity_kwh":  40.5,
+                        "state_of_charge_pct":  67.95,
+                        "state_of_health_pct":  91,
+                        "battery_temp_min_c":  34.86,
+                        "battery_temp_max_c":  38.59,
+                        "battery_temp_avg_c":  36.64,
+                        "cell_voltage_min":  3.694,
+                        "cell_voltage_max":  3.746,
+                        "cell_temp_min_c":  34.86,
+                        "cell_temp_max_c":  38.59,
+                        "battery_cycle_count":  486,
+                        "energy_charged_kwh":  1250.5,
+                        "energy_discharged_kwh":  1182.32
+                    },
+        "charging":  {
+                         "is_charging":  false,
+                         "charging_station_id":  null,
+                         "charging_power_kw":  0,
+                         "charging_voltage":  0,
+                         "charging_current_amp":  0,
+                         "charging_connector_status":  "disconnected"
+                     },
+        "energy":  {
+                       "regen_energy_kwh":  2.4
+                   },
+        "cooling":  {
+                        "battery_coolant_inlet_temp_c":  28.32,
+                        "battery_coolant_outlet_temp_c":  33.54
+                    },
+        "location":  {
+                         "latitude":  12.935094,
+                         "longitude":  77.624712
+                     }
+    }
+]

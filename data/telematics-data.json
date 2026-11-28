@@ -1,0 +1,59 @@
+[
+    {
+        "vehicleId":  "20101092",
+        "timestamp":  1795846292,
+        "location":  {
+                         "lat":  -5.0405,
+                         "lon":  73.8272
+                     },
+        "speed":  67.25,
+        "rpm":  1754,
+        "fuelLevel":  19.13,
+        "engineTemp":  108,
+        "tirePressure":  {
+                             "frontLeft":  32.39,
+                             "frontRight":  33.57,
+                             "rearLeft":  34.69,
+                             "rearRight":  33.35
+                         },
+        "ignition":  "off"
+    },
+    {
+        "vehicleId":  "20101093",
+        "timestamp":  1795846293,
+        "location":  {
+                         "lat":  53.1911,
+                         "lon":  6.311
+                     },
+        "speed":  36.29,
+        "rpm":  1156,
+        "fuelLevel":  63.44,
+        "engineTemp":  87,
+        "tirePressure":  {
+                             "frontLeft":  32.85,
+                             "frontRight":  30.58,
+                             "rearLeft":  32.1,
+                             "rearRight":  32.06
+                         },
+        "ignition":  "on"
+    },
+    {
+        "vehicleId":  "20101092",
+        "timestamp":  1795846294,
+        "location":  {
+                         "lat":  86.892,
+                         "lon":  -67.7291
+                     },
+        "speed":  59.83,
+        "rpm":  1543,
+        "fuelLevel":  6.7,
+        "engineTemp":  105,
+        "tirePressure":  {
+                             "frontLeft":  31.08,
+                             "frontRight":  33.24,
+                             "rearLeft":  31.79,
+                             "rearRight":  30.14
+                         },
+        "ignition":  "on"
+    }
+]

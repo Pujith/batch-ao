@@ -1,0 +1,113 @@
+[
+    {
+        "schema_version":  "1.0",
+        "event_type":  "delivery_telemetry",
+        "asset_id":  "VAN_021",
+        "asset_type":  "delivery_van",
+        "device_id":  "TCU_021",
+        "driver_id":  "DRV_407",
+        "timestamp":  "2026-11-28T06:02:57.326Z",
+        "delivery_job_id":  "JOB_9920",
+        "route_id":  "ROUTE_102",
+        "shipment_id":  "SHIP_55020",
+        "shipment":  {
+                         "package_count":  11,
+                         "total_weight_kg":  175.33,
+                         "package_volume_m3":  5.03,
+                         "delivery_priority":  "standard"
+                     },
+        "route":  {
+                      "planned_route_distance_km":  82.5,
+                      "planned_route_duration_min":  202,
+                      "current_stop_sequence":  1,
+                      "total_stops":  12,
+                      "scheduled_delivery_time":  "2026-11-28T09:24:56.288Z",
+                      "delivery_window_start":  "2026-11-28T09:09:56.288Z",
+                      "delivery_window_end":  "2026-11-28T09:54:56.288Z"
+                  },
+        "vehicle":  {
+                        "speed_kmh":  1.27,
+                        "odometer_km":  32331.5,
+                        "ignition_on":  true
+                    },
+        "location":  {
+                         "latitude":  12.971598,
+                         "longitude":  77.594603,
+                         "heading_deg":  126.95
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "delivery_telemetry",
+        "asset_id":  "VAN_021",
+        "asset_type":  "delivery_van",
+        "device_id":  "TCU_021",
+        "driver_id":  "DRV_407",
+        "timestamp":  "2026-11-28T06:02:58.326Z",
+        "delivery_job_id":  "JOB_9920",
+        "route_id":  "ROUTE_102",
+        "shipment_id":  "SHIP_55020",
+        "shipment":  {
+                         "package_count":  11,
+                         "total_weight_kg":  175.33,
+                         "package_volume_m3":  5.03,
+                         "delivery_priority":  "standard"
+                     },
+        "route":  {
+                      "planned_route_distance_km":  82.5,
+                      "planned_route_duration_min":  202,
+                      "current_stop_sequence":  1,
+                      "total_stops":  12,
+                      "scheduled_delivery_time":  "2026-11-28T09:24:56.288Z",
+                      "delivery_window_start":  "2026-11-28T09:09:56.288Z",
+                      "delivery_window_end":  "2026-11-28T09:54:56.288Z"
+                  },
+        "vehicle":  {
+                        "speed_kmh":  52.48,
+                        "odometer_km":  32331.51,
+                        "ignition_on":  true
+                    },
+        "location":  {
+                         "latitude":  12.971519,
+                         "longitude":  77.59471,
+                         "heading_deg":  126.95
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "delivery_telemetry",
+        "asset_id":  "VAN_021",
+        "asset_type":  "delivery_van",
+        "device_id":  "TCU_021",
+        "driver_id":  "DRV_407",
+        "timestamp":  "2026-11-28T06:02:59.328Z",
+        "delivery_job_id":  "JOB_9920",
+        "route_id":  "ROUTE_102",
+        "shipment_id":  "SHIP_55020",
+        "shipment":  {
+                         "package_count":  11,
+                         "total_weight_kg":  175.33,
+                         "package_volume_m3":  5.03,
+                         "delivery_priority":  "standard"
+                     },
+        "route":  {
+                      "planned_route_distance_km":  82.5,
+                      "planned_route_duration_min":  202,
+                      "current_stop_sequence":  1,
+                      "total_stops":  12,
+                      "scheduled_delivery_time":  "2026-11-28T09:24:56.288Z",
+                      "delivery_window_start":  "2026-11-28T09:09:56.288Z",
+                      "delivery_window_end":  "2026-11-28T09:54:56.288Z"
+                  },
+        "vehicle":  {
+                        "speed_kmh":  15.96,
+                        "odometer_km":  32331.52,
+                        "ignition_on":  true
+                    },
+        "location":  {
+                         "latitude":  12.971495,
+                         "longitude":  77.594743,
+                         "heading_deg":  126.95
+                     }
+    }
+]

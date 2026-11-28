@@ -1,0 +1,42 @@
+[
+    {
+        "transaction_id":  "65d5d97b-adf0-4cda-b4a4-25ab205a0660",
+        "user_id":  "user-001",
+        "amount":  916.93,
+        "timestamp":  1795846829,
+        "merchant_code":  "5311",
+        "location":  "London, UK",
+        "channel":  "POS",
+        "device_id":  "device-1002"
+    },
+    {
+        "transaction_id":  "af930189-df51-44ca-8475-9c4735414252",
+        "user_id":  "user-010",
+        "amount":  879.2,
+        "timestamp":  1795846830,
+        "merchant_code":  "4111",
+        "location":  "London, UK",
+        "channel":  "POS",
+        "device_id":  "device-1001"
+    },
+    {
+        "transaction_id":  "460c083d-5412-4198-a90c-aa0f1dcb27d9",
+        "user_id":  "user-009",
+        "amount":  583.83,
+        "timestamp":  1795846831,
+        "merchant_code":  "5812",
+        "location":  "Tokyo, Japan",
+        "channel":  "POS",
+        "device_id":  "device-1004"
+    },
+    {
+        "transaction_id":  "6c3ab5e9-c41a-49cc-8e35-eb2b2287c698",
+        "user_id":  "user-005",
+        "amount":  1397.59,
+        "timestamp":  1795846832,
+        "merchant_code":  "6011",
+        "location":  "New York, USA",
+        "channel":  "POS",
+        "device_id":  "device-1001"
+    }
+]

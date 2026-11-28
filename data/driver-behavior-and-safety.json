@@ -1,0 +1,142 @@
+[
+    {
+        "schema_version":  "1.0",
+        "event_type":  "driver_telemetry",
+        "asset_id":  "TRUCK_035",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "DMS_035",
+        "driver_id":  "DRV_318",
+        "trip_id":  "TRIP_9085",
+        "timestamp":  "2026-11-28T05:30:45.456Z",
+        "speed_kmh":  100,
+        "accelerator_position_pct":  18.37,
+        "brake_pedal_position_pct":  0,
+        "brake_pressure_bar":  0,
+        "steering_angle_deg":  -0.97,
+        "steering_rate_deg_per_sec":  -1.6,
+        "longitudinal_acceleration_mps2":  0.26,
+        "lateral_acceleration_mps2":  -0.05,
+        "vertical_acceleration_mps2":  -0.11,
+        "yaw_rate_deg_per_sec":  1.95,
+        "abs_active":  false,
+        "traction_control_active":  false,
+        "seatbelt_fastened":  true,
+        "driver_monitoring":  {
+                                  "eyes_closed":  true,
+                                  "blink_duration_ms":  666,
+                                  "head_pose_yaw_deg":  -6.91,
+                                  "head_pose_pitch_deg":  26.4,
+                                  "phone_detected":  false,
+                                  "face_visibility_pct":  95
+                              },
+        "location":  {
+                         "latitude":  12.954359,
+                         "longitude":  77.657753
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "driver_telemetry",
+        "asset_id":  "TRUCK_035",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "DMS_035",
+        "driver_id":  "DRV_318",
+        "trip_id":  "TRIP_9085",
+        "timestamp":  "2026-11-28T05:30:45.456Z",
+        "speed_kmh":  100,
+        "accelerator_position_pct":  39.09,
+        "brake_pedal_position_pct":  0,
+        "brake_pressure_bar":  0,
+        "steering_angle_deg":  -11.52,
+        "steering_rate_deg_per_sec":  -3.2,
+        "longitudinal_acceleration_mps2":  0.36,
+        "lateral_acceleration_mps2":  -0.18,
+        "vertical_acceleration_mps2":  -0.09,
+        "yaw_rate_deg_per_sec":  -1.27,
+        "abs_active":  false,
+        "traction_control_active":  false,
+        "seatbelt_fastened":  true,
+        "driver_monitoring":  {
+                                  "eyes_closed":  true,
+                                  "blink_duration_ms":  670,
+                                  "head_pose_yaw_deg":  -4.08,
+                                  "head_pose_pitch_deg":  20.48,
+                                  "phone_detected":  false,
+                                  "face_visibility_pct":  99
+                              },
+        "location":  {
+                         "latitude":  12.954359,
+                         "longitude":  77.657753
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "driver_telemetry",
+        "asset_id":  "TRUCK_035",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "DMS_035",
+        "driver_id":  "DRV_318",
+        "trip_id":  "TRIP_9085",
+        "timestamp":  "2026-11-28T05:30:45.456Z",
+        "speed_kmh":  100,
+        "accelerator_position_pct":  38.01,
+        "brake_pedal_position_pct":  0,
+        "brake_pressure_bar":  0,
+        "steering_angle_deg":  6.71,
+        "steering_rate_deg_per_sec":  4.51,
+        "longitudinal_acceleration_mps2":  0.18,
+        "lateral_acceleration_mps2":  -0.26,
+        "vertical_acceleration_mps2":  -0.07,
+        "yaw_rate_deg_per_sec":  -0.43,
+        "abs_active":  false,
+        "traction_control_active":  false,
+        "seatbelt_fastened":  true,
+        "driver_monitoring":  {
+                                  "eyes_closed":  false,
+                                  "blink_duration_ms":  103,
+                                  "head_pose_yaw_deg":  6.93,
+                                  "head_pose_pitch_deg":  2.23,
+                                  "phone_detected":  false,
+                                  "face_visibility_pct":  94
+                              },
+        "location":  {
+                         "latitude":  12.954359,
+                         "longitude":  77.657753
+                     }
+    },
+    {
+        "schema_version":  "1.0",
+        "event_type":  "driver_telemetry",
+        "asset_id":  "TRUCK_035",
+        "asset_type":  "heavy_vehicle",
+        "device_id":  "DMS_035",
+        "driver_id":  "DRV_318",
+        "trip_id":  "TRIP_9085",
+        "timestamp":  "2026-11-28T05:30:45.456Z",
+        "speed_kmh":  100,
+        "accelerator_position_pct":  51.52,
+        "brake_pedal_position_pct":  0,
+        "brake_pressure_bar":  0,
+        "steering_angle_deg":  6.01,
+        "steering_rate_deg_per_sec":  2.27,
+        "longitudinal_acceleration_mps2":  0.23,
+        "lateral_acceleration_mps2":  0,
+        "vertical_acceleration_mps2":  0.07,
+        "yaw_rate_deg_per_sec":  -1.01,
+        "abs_active":  false,
+        "traction_control_active":  false,
+        "seatbelt_fastened":  true,
+        "driver_monitoring":  {
+                                  "eyes_closed":  false,
+                                  "blink_duration_ms":  196,
+                                  "head_pose_yaw_deg":  1.24,
+                                  "head_pose_pitch_deg":  -0.34,
+                                  "phone_detected":  false,
+                                  "face_visibility_pct":  97
+                              },
+        "location":  {
+                         "latitude":  12.954359,
+                         "longitude":  77.657753
+                     }
+    }
+]

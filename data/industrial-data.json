@@ -1,0 +1,54 @@
+[
+    {
+        "timestamp":  1795846696,
+        "machineId":  "CNC-002",
+        "temperature":  39.28,
+        "spindleSpeed":  654,
+        "vibration":  0.46,
+        "toolPosition":  {
+                             "x":  326.9,
+                             "y":  235.67,
+                             "z":  245.66
+                         },
+        "operationStatus":  "MAINTENANCE"
+    },
+    {
+        "timestamp":  1795846697,
+        "machineId":  "CNC-006",
+        "temperature":  57.82,
+        "spindleSpeed":  1240,
+        "vibration":  0.3,
+        "toolPosition":  {
+                             "x":  192.39,
+                             "y":  307.25,
+                             "z":  116.76
+                         },
+        "operationStatus":  "ERROR"
+    },
+    {
+        "timestamp":  1795846698,
+        "machineId":  "CNC-004",
+        "temperature":  24.52,
+        "spindleSpeed":  4853,
+        "vibration":  1.91,
+        "toolPosition":  {
+                             "x":  321.7,
+                             "y":  310.51,
+                             "z":  246.09
+                         },
+        "operationStatus":  "RUNNING"
+    },
+    {
+        "timestamp":  1795846699,
+        "machineId":  "CNC-008",
+        "temperature":  35.34,
+        "spindleSpeed":  2475,
+        "vibration":  4.56,
+        "toolPosition":  {
+                             "x":  378.68,
+                             "y":  355.21,
+                             "z":  68.12
+                         },
+        "operationStatus":  "RUNNING"
+    }
+]
