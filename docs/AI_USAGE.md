@@ -1,5 +1,11 @@
 # AI assistance disclosure
 
+## 29 November 2026 — deployment configuration and documentation audit
+
+- Tool: OpenAI ChatGPT/Codex. Created ten-field environment declaration JSON and guide using Condense’s downloaded sample structure; committed/pushed as 9d45557. Defaults remain empty and the password field uses Password type. Live import has not been verified.
+- Audited repository docs against source, git history and user-supplied screenshots; updated README, OPEN_ITEMS, TECH_STACK and added STATUS to distinguish successful build/publication from the deployed Error and unverified Kafka connectivity.
+- User reports a friend is setting up Kafka. Pure contracts/fixture/algorithm work can proceed independently, while durable recovery and live stream proof remain integration gates. No additional application behavior implemented or tests rerun for these documentation changes.
+
 ## 28 November 2026 — normalization deployment preparation
 
 - Tool: OpenAI ChatGPT/Codex. Produced Kafka normalization worker, explicit environment validation, Python 3.12 Dockerfile, pinned worker dependency, restricted Docker context and five additional tests/documentation.

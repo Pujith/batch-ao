@@ -1,14 +1,23 @@
-# Platform integration gates
+# Platform integration gates — updated 29 November 2026 (IST)
 
-No Condense entrypoint/API has been guessed or implemented. Resolve these while the local simulator and core are developed:
+See [STATUS.md](STATUS.md) for the full work split and evidence boundaries.
 
-1. In Applications, inspect Create Application and a Python/custom Transform starter or connected repository flow. Identify the actual main function/process, Docker build context and dependency mechanism.
-2. Confirm supported Python version, native wheels for confluent-kafka/Shapely/pyproj and whether dependencies can be installed during the build.
-3. Identify environment variable **names** for broker/authentication, assigned topic/resource prefix, source/output topic bindings and shutdown behaviour. Keep values out of screenshots and chat.
-4. Verify multi-topic IO, durable state/storage or reachable PostgreSQL, restart/replay semantics, resource limits and what counts as a connector.
-5. Deploy one normalized position -> output proof before implementing broader stages. Establish how BFF consumers can reach output topics.
-6. Pin dependencies and publish a version only after the actual template works. New local code must be synced to the connected Git repository before Condense can build it; a local file change alone does not update the remote.
+## Established
 
-Official Applications workflow checked 28 November 2026: https://docs.zeliot.in/condense/condense-app-getting-started/applications
+- Python 3.12.14 development runtime was shown in the user’s Condense terminal screenshot.
+- Root Dockerfile runs `python -m adapters.condense.worker`; requirements pin confluent-kafka 2.16.0.
+- User-supplied screenshots show road-qi 0.0.1 built and published as a Transform; a later deployed instance shows Error. Missing-Dockerfile discovery is no longer the active blocker. Exact remote build-root correction was not independently verified.
+- The JSON variable template in deploy/condense matches the sample downloaded from the application editor. Successful live import is not yet confirmed.
 
-Applications holds custom source/build/publish workflows. Published transforms/connectors are then deployed into pipeline flows. The exact workspace UI/permissions may differ; inspect the visible controls before proceeding.
+## Open gates
+
+1. Friend is setting up Kafka (user-reported). Confirm broker endpoint accessible inside Condense, protocol/authentication and exact assigned resource prefix. Determine approved topic and group permissions; choose/provision distinct raw and normalized topics. Never infer prefix from display name.
+2. Import application variable declarations via Add Variables > Upload JSON. Check preview/save behavior, preserve built-in title, and ensure all worker-required fields reach the running instance. If the platform requires a new version, publish/select 0.0.2. Keep actual values private.
+3. Inspect runtime logs to determine the existing Error. Missing variables are plausible, not confirmed. Prove one synthetic raw-position event becomes a normalized output with identity/time preserved.
+4. Add simulator Kafka ingress; the current generator writes local files only. Verify external producer connectivity separately from the worker’s internal broker endpoint.
+5. Confirm multi-topic IO, native geospatial wheels, termination/restart behavior, resource limits and connector counting. Build success alone does not verify those.
+6. Prove reachable durable state/storage (or supported platform state) and restart/replay consistency before deploying stateful scoring. Establish downstream BFF consumer access. The current stateless normalization worker cannot establish stateful recovery.
+
+Contracts, deterministic fixtures and pure algorithm code can progress while these gates are resolved. Keep core processing on Condense and preserve the accepted build-spec scope. Code changes require synchronization and a new build/publication; local edits do not update a deployed image.
+
+Official workflow reference: https://docs.zeliot.in/condense/condense-app-getting-started/applications

@@ -1,6 +1,6 @@
 # Configure26 technology baseline
 
-Recommended 28 November 2026 at the user's request to select the implementation stack. This records the engineering baseline; no deployment or dependency compatibility test has yet been performed.
+Recommended 28 November 2026 at the user's request to select the implementation stack. This records the engineering baseline. Update 29 November: user-supplied screenshots show Python 3.12.14 in development and road-qi 0.0.1 built/published; the deployed instance subsequently shows Error. Live Kafka processing, geospatial dependencies and durable storage remain unverified. See [STATUS.md](STATUS.md).
 
 | Layer | Choice | Responsibility |
 | --- | --- | --- |

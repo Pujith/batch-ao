@@ -2,6 +2,7 @@
 
 Implementation base: [build specification](docs/CONFIGURE26_BUILD_SPEC.md).
 Technology decisions: [TECH_STACK.md](docs/TECH_STACK.md).
+Current delivery status and work split: [STATUS.md](docs/STATUS.md).
 
 ## First working increment
 
@@ -37,7 +38,7 @@ The first position checks use only the standard library so they run before platf
 
 ### Normalization worker (second increment)
 
-Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and the pinned Kafka dependency in `requirements.txt`. Build context must be the repository root. This is a normal Kafka worker container; the actual Condense build/publish mapping remains to be verified. No Docker executable is available in the local development session, so no image build has been tested yet.
+Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and the pinned Kafka dependency in `requirements.txt`. Build context must be the repository root. This is a normal Kafka worker container. User-supplied Condense screenshots show version `0.0.1` as Transform, Published and Build Complete; a later deployment screenshot shows Error. The missing-Dockerfile blocker is resolved, but the exact remote folder correction was not independently verified. Live Kafka input/output and runtime health remain unverified.
 
 The worker validates our existing position envelope, preserves source identity/event time, stamps receipt/processing times and adds `payload.speed_mps`. It does not compute road scores yet. In addition to authentication variables in `.env.example`, configure **our worker's** variables below through Condense's environment panel; these are not claimed platform-provided names:
 
@@ -62,7 +63,7 @@ python3 -m adapters.condense.worker --mode stdio < sim/output/highway-demo-001/p
 
 Kafka mode uses explicit input-offset commits after confirmed output delivery. Invalid records are logged by category without payloads and deliberately dropped/committed. Unconfirmed output fails the process without committing that input, allowing replay on restart. A crash between delivery and offset commit can duplicate output; the event ID is preserved for downstream deduplication. Producer idempotence does not provide end-to-end exactly-once semantics. The Kafka client handles reconnect/retry; sustained delivery failure requires the deployment supervisor/operator to restart the failed process. No stateful recovery claim is made for this stateless normalization spike.
 
-Use Applications to inspect/create a custom Transform development application. Capture the starter entrypoint, dependency file, Dockerfile, environment-variable names, topic bindings and supported runtime. Do not share credential values. See [OPEN_ITEMS.md](docs/OPEN_ITEMS.md).
+The `road-qi` custom Transform has been built and published. Import [road-qi-variables.json](deploy/condense/road-qi-variables.json) in the application editor through Add Variables > Upload JSON, then inspect/save the declarations and supply assigned runtime values privately. See the [import guide](deploy/condense/README.md) and [remaining platform gates](docs/OPEN_ITEMS.md). The template is based on Condense’s downloaded sample; successful live import remains unverified.
 
 Core processing and decisions will run in Condense. The local dry run is only for data generation/testing; the BFF will only consume processed decisions. Follow the connector budget in the build specification.
 
