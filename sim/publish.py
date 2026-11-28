@@ -161,8 +161,9 @@ def main():
         config = connection_settings(env)
         from confluent_kafka import Producer
         from confluent_kafka.admin import AdminClient
-        ensure_topics(AdminClient(config), [env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC']], one_partition=True)
+        ensure_topics(AdminClient(config), [env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC']])
         producer = Producer({**config, 'enable.idempotence': True, 'delivery.timeout.ms': 10000,
+                             'partitioner': 'consistent',
                              'queue.buffering.max.messages': 1000})
         scenario = json.loads(args.scenario.read_text() if args.scenario else files('sim').joinpath('scenarios/highway.json').read_text())
         check_config(scenario)

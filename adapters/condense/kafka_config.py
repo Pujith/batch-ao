@@ -25,7 +25,7 @@ def connection_settings(env):
         config.update({'sasl.mechanism': env['KAFKA_SASL_MECHANISM'],
                        'sasl.username': env['KAFKA_SASL_USERNAME'],
                        'sasl.password': env['KAFKA_SASL_PASSWORD']})
-    if env.get('KAFKA_SSL_CA_LOCATION'):
+    if env.get('KAFKA_SSL_CA_LOCATION') and protocol in {'SSL', 'SASL_SSL'}:
         config['ssl.ca.location'] = env['KAFKA_SSL_CA_LOCATION']
     return config
 
@@ -46,7 +46,7 @@ def error_label(error):
         return 'UNKNOWN'
 
 
-def ensure_topics(client, topics, one_partition=False):
+def ensure_topics(client, topics):
     # Omitting topic= is deliberate: requesting a nonexistent named topic can
     # trigger broker auto-creation on some metadata APIs.
     metadata = client.list_topics(timeout=10)
@@ -54,8 +54,6 @@ def ensure_topics(client, topics, one_partition=False):
         item = metadata.topics.get(topic)
         if item is None or item.error is not None:
             raise RuntimeError('required_topic_unavailable')
-        if one_partition and set(item.partitions) != {0}:
-            raise RuntimeError('matching_requires_single_partition_topics')
     return metadata
 
 

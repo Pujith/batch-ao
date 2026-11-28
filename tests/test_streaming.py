@@ -20,15 +20,18 @@ TIME = '2026-11-29T00:00:00.000Z'
 
 
 class Record:
-    def __init__(self, event, offset, key=None):
+    def __init__(self, event, offset, key=None, partition=0, topic="assigned.normalized"):
         self.event = copy.deepcopy(event)
         self.index = offset
+        self.partition_id = partition
+        self.topic_name = topic
         self.record_key = event['asset_id'].encode() if key is None else key
 
     def value(self): return json.dumps(self.event).encode()
     def key(self): return self.record_key
     def offset(self): return self.index
-    def partition(self): return 0
+    def partition(self): return self.partition_id
+    def topic(self): return self.topic_name
 
 
 class Producer:
@@ -157,7 +160,7 @@ class StreamingTests(unittest.TestCase):
         client.list_topics.assert_called_once_with(timeout=10)
         topic=Mock(error=None,partitions={0:Mock(),1:Mock()})
         client.list_topics.return_value.topics={'assigned.raw':topic}
-        with self.assertRaisesRegex(RuntimeError,'single_partition'): ensure_topics(client,['assigned.raw'],True)
+        self.assertEqual(ensure_topics(client,['assigned.raw']).topics['assigned.raw'],topic)
 
     def test_safe_error_names_and_sasl_spelling(self):
         error=Mock();error.name.return_value='UNKNOWN_TOPIC_OR_PART'
@@ -251,11 +254,113 @@ class KafkaCallbackTests(unittest.TestCase):
         env={'KAFKA_BOOTSTRAP_SERVERS':'unused:9092','KAFKA_SECURITY_PROTOCOL':'PLAINTEXT',
              'KAFKA_TOPIC_PREFIX':'assigned.','KAFKA_INPUT_TOPIC':topic,'KAFKA_OUTPUT_TOPIC':out,
              'KAFKA_CONSUMER_GROUP':'assigned.matcher'}
-        with patch('confluent_kafka.Consumer',return_value=consumer) as factory, patch('confluent_kafka.Producer',return_value=producer), patch('signal.signal',side_effect=lambda sig,fn:handlers.update({sig:fn})):
+        with patch('confluent_kafka.Consumer',return_value=consumer) as factory, patch('confluent_kafka.admin.AdminClient',return_value=consumer), patch('confluent_kafka.Producer',return_value=producer), patch('signal.signal',side_effect=lambda sig,fn:handlers.update({sig:fn})):
             run_kafka(env)
         self.assertEqual(len(producer.events),1)
         self.assertEqual(producer.events[0][2]['source_event_ids'],[events[1]['event_id']])
         self.assertEqual(consumer.commit.call_count,1)
         self.assertEqual(consumer.assign.call_args.args[0][0].offset,0)
         self.assertTrue(factory.call_args.args[0]['group.id'].startswith('assigned.matcher-'))
+        consumer.close.assert_called_once()
+
+class PartitionedMatchingTests(unittest.TestCase):
+    def setUp(self):
+        import zlib
+        self.references,self.config=load_bundle()
+        scenario=json.loads((ROOT/'sim/scenarios/highway.json').read_text())
+        scenario['vehicle_count']=4  # TRUCK_004 maps to partition 1 under CRC32.
+        events=[normalize(e) for e in positions(scenario,42,'two-partition-proof',TIME)]
+        offsets=[0,0]; self.records=[]
+        for event in events:
+            part=zlib.crc32(event['asset_id'].encode())%2
+            self.records.append(Record(event,offsets[part],partition=part))
+            offsets[part]+=1
+        self.assertTrue(all(offsets))
+
+    def test_two_partition_stream_and_independent_replay_offsets_match_baseline(self):
+        baseline=ReplayMatcher(self.references,self.config);expected={}
+        for index,record in enumerate(self.records):
+            out=baseline.handle(Record(record.event,index),Mock(),Producer(),'out',TIME)
+            expected[out['event_id']]=out
+        targets={0:123,1:99}
+        workers={p:ReplayMatcher(self.references,self.config,targets[p],partition=p,partition_count=2) for p in (0,1)}
+        producers={p:Producer() for p in (0,1)}; consumers={p:Mock() for p in (0,1)}
+        expected_new=[]
+        # Process all of partition 1 first: cross-partition event time can regress.
+        for record in sorted(self.records,key=lambda r:-r.partition()):
+            p=record.partition()
+            workers[p].handle(record,consumers[p],producers[p],'out',TIME)
+            if record.offset()>=targets[p]: expected_new.append(record.event['event_id'])
+        actual=[e for producer in producers.values() for _,_,e in producer.events]
+        self.assertEqual(sorted(e['source_event_ids'][0] for e in actual),sorted(expected_new))
+        for e in actual: self.assertEqual(e,expected[e['event_id']])
+        for p in (0,1):
+            self.assertEqual(workers[p].counts['replayed'],targets[p])
+            self.assertEqual(consumers[p].commit.call_count,len(producers[p].events))
+
+    def test_mispartitioned_asset_is_fatal_without_commit(self):
+        event=self.records[0].event
+        consumer=Mock()
+        worker=ReplayMatcher(self.references,self.config,partition=1,partition_count=2)
+        with self.assertRaisesRegex(RuntimeError,'asset_partition_mismatch'):
+            worker.handle(Record(event,0,partition=1),consumer,Producer(),'out',TIME)
+        consumer.commit.assert_not_called()
+
+    def test_layout_fingerprint_changes_and_plaintext_ignores_ca_path(self):
+        a=matching_group('team.match','in','out',self.references,self.config,(1,1))
+        b=matching_group('team.match','in','out',self.references,self.config,(2,2))
+        self.assertNotEqual(a,b)
+        env={'KAFKA_BOOTSTRAP_SERVERS':'unused:9092','KAFKA_SECURITY_PROTOCOL':'SASL_PLAINTEXT',
+             'KAFKA_SASL_MECHANISM':'SCRAM-SHA-512','KAFKA_SASL_USERNAME':'fixture',
+             'KAFKA_SASL_PASSWORD':'fixture-only','KAFKA_SSL_CA_LOCATION':'SASL_PLAINTEXT'}
+        self.assertNotIn('ssl.ca.location',connection_settings(env))
+        env['KAFKA_SECURITY_PROTOCOL']='SASL_SSL';env['KAFKA_SSL_CA_LOCATION']='/mounted/ca.pem'
+        self.assertEqual(connection_settings(env)['ssl.ca.location'],'/mounted/ca.pem')
+
+    def test_kafka_assignment_with_two_partitions_and_distinct_commits(self):
+        import signal
+        import confluent_kafka
+        from adapters.condense.match_worker import run_kafka
+        first=[r for r in self.records if r.partition()==0][:2]
+        other=[r for r in self.records if r.partition()==1][:1]
+        records=[first[0],other[0],first[1]]
+        for r in records:r.error=lambda:None
+        consumer=Mock();producer=Producer();handlers={}
+        topic='assigned.normalized';output='assigned.matched'
+        consumer.list_topics.return_value.topics={n:Mock(error=None,partitions={0:Mock(),1:Mock()}) for n in (topic,output)}
+        consumer.committed.return_value=[confluent_kafka.TopicPartition(topic,0,1),confluent_kafka.TopicPartition(topic,1,0)]
+        consumer.get_watermark_offsets.return_value=(0,2)
+        consumer.subscribe.side_effect=lambda topics,**kw:kw['on_assign'](consumer,[confluent_kafka.TopicPartition(topic,p) for p in (0,1)])
+        def poll(timeout):
+            if records:return records.pop(0)
+            handlers[signal.SIGTERM](None,None);return None
+        consumer.poll.side_effect=poll
+        env={'KAFKA_BOOTSTRAP_SERVERS':'unused:9092','KAFKA_SECURITY_PROTOCOL':'PLAINTEXT',
+             'KAFKA_TOPIC_PREFIX':'assigned.','KAFKA_INPUT_TOPIC':topic,'KAFKA_OUTPUT_TOPIC':output,
+             'KAFKA_CONSUMER_GROUP':'assigned.matcher'}
+        with patch('confluent_kafka.Consumer',return_value=consumer),patch('confluent_kafka.admin.AdminClient',return_value=consumer),patch('confluent_kafka.Producer',return_value=producer),patch('signal.signal',side_effect=lambda sig,fn:handlers.update({sig:fn})):
+            run_kafka(env)
+        self.assertEqual(len(producer.events),2)
+        self.assertEqual(consumer.commit.call_count,2)
+        self.assertEqual({(tp.partition,tp.offset) for tp in consumer.assign.call_args.args[0]},{(0,0),(1,0)})
+
+class PartitionLayoutChangeTests(unittest.TestCase):
+    def test_changed_partition_layout_fails_before_assignment_or_output(self):
+        import confluent_kafka
+        from adapters.condense.match_worker import run_kafka
+        topic,output='assigned.normalized','assigned.matched'
+        initial=Mock(topics={n:Mock(error=None,partitions={0:Mock()}) for n in (topic,output)})
+        changed=Mock(topics={n:Mock(error=None,partitions={0:Mock(),1:Mock()}) for n in (topic,output)})
+        metadata=Mock();metadata.list_topics.return_value=initial
+        consumer=Mock();consumer.list_topics.return_value=changed
+        consumer.subscribe.side_effect=lambda topics,**kw:kw['on_assign'](consumer,[confluent_kafka.TopicPartition(topic,0)])
+        env={'KAFKA_BOOTSTRAP_SERVERS':'unused:9092','KAFKA_SECURITY_PROTOCOL':'PLAINTEXT',
+             'KAFKA_TOPIC_PREFIX':'assigned.','KAFKA_INPUT_TOPIC':topic,'KAFKA_OUTPUT_TOPIC':output,
+             'KAFKA_CONSUMER_GROUP':'assigned.matcher'}
+        producer=Producer()
+        with patch('confluent_kafka.Consumer',return_value=consumer),patch('confluent_kafka.admin.AdminClient',return_value=metadata),patch('confluent_kafka.Producer',return_value=producer),patch('signal.signal'):
+            with self.assertRaisesRegex(RuntimeError,'partition_layout_changed'):run_kafka(env)
+        consumer.assign.assert_not_called()
+        consumer.commit.assert_not_called()
+        self.assertEqual(producer.events,[])
         consumer.close.assert_called_once()

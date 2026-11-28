@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — two-partition deployment compatibility fix
+
+- User reported two partitions on normalized and matched topics; screenshot shows matcher version 0.0.4 Error and a protocol string mistakenly placed in optional CA path. The single-partition guard was a prototype limit introduced by the prior increment.
+- Updated assignment/reconstruction to independent matcher, dedupe, committed-offset and replay cursors per partition. Fingerprint now binds fixed topic partition counts and CRC32 routing. All producers explicitly use consistent CRC32; mispartitioned asset records and layout changes fail closed. Publisher accepts multiple partitions. Non-TLS protocols ignore optional CA file values; instructed user to clear the mistaken field.
+- Validation: 47 local tests, including two-partition four-vehicle replay equivalence, distinct committed offsets, out-of-order cross-partition arrival, multi-partition assignment callbacks, wrong routing rejection, layout changes and CA/protocol separation. Existing delivery/commit crash and schema tests retained. No broker/image/deployment actions performed; reported coordinator SASL/transport error is not asserted resolved.
+- Revised runbook/mapping/budget/status/template to preserve existing two-partition topics and document 100,000-record bound per partition. No topic deletion/migration/offset reset or credential changes required by this fix. Follow-up push is within the user-authorized streaming/matching integration work.
+
 ## 29 November 2026 — continuous publisher and Kafka matching integration
 
 - Tool: OpenAI ChatGPT/Codex. Added continuous/finite paced Kafka publisher with retries, unique run namespaces, clock controls and password prompt; shared broker/resource validation; match-role container routing and truth-free packaged reference geometry; retained-input single-partition reconstruction, stable-ID at-least-once matching outputs and role-specific env declarations. Added idle heartbeats, symbolic poll errors and synchronous commit-result checking. Updated runbook/status/deployment instructions.

@@ -4,13 +4,20 @@
 
 - User screenshots show road-qi-v2 Transform version 0.0.2 Running. User supplied normalizer_started/position_output_confirmed logs and broker output records: 90 km/h -> 25 m/s, then UI-published ui-test-001 at 72 km/h -> 20 m/s with source producer/ID provenance. This establishes live normalization behavior; exact deployed image SHA and older instance status were not independently inspected.
 - User confirmed assigned prefix batch-ao_ and SASL_PLAINTEXT. Broker UI exposes Messaging Publish Message and Batch fetch; the Applications editor does not expose the documented Test Your Application controls. Credentials remain private. The earlier Dockerfile discovery/error and missing-topic reports are historical; exact provisioning steps were not reported.
-- Earlier implementation/docs commits d69eb78 and ecf933b were pushed successfully. The current increment is prepared for the user-authorized follow-up push.
+- Earlier implementation/docs commits d69eb78 and ecf933b were pushed successfully. The streaming increment was pushed as 490400b. User subsequently attempted matcher 0.0.4; a two-partition compatibility fix is being prepared.
 
-## Current increment
+## Current deployment feedback and fix
+
+- User confirms normalized and matched topics have two partitions each. Screenshot shows road-qi-matcher Transform/image 0.0.4 in Error with expected topic bindings and stage=match. The prior single-partition guard explains the fatal partition error.
+- Updated matching to maintain independent state/offset replay per assigned partition. Configuration fingerprint includes partition counts; CRC32 asset-key ownership is enforced and all producers explicitly select consistent partitioning. The publisher no longer rejects multiple partitions. Preserve topic history and counts; do not delete/recreate topics.
+- Screenshot also set KAFKA_SSL_CA_LOCATION to the protocol string. It should be blank for SASL_PLAINTEXT. Client now ignores optional CA paths for non-TLS protocols. The coordinator SASL/transport error remains unverified and may need separate diagnosis.
+- 47 tests pass locally, including multi-partition full-stream/replay with regressing cross-partition time, distinct-commit assignment, mispartitioned-key, layout-change and CA/protocol regressions. New image/live matching proof still outstanding.
+
+## Previous streaming increment
 
 - Added paced, continuous synthetic Kafka publishing, finite accelerated cycles, bounded retries, private password prompting, clock/lifecycle output and graceful interruption. Separate control topic; no ground truth enters inference topics.
 - Added a matching deployment role in the shared image, default-normalize backward compatibility, versioned truth-free geometry and role-specific JSON environment declarations.
-- Matching reconstructs from complete retained single-partition input on assignment, suppresses output for committed history, dedupes normalized retries and acknowledges output before committing new input. Fingerprinted consumer groups isolate incompatible geometry/parameter/topic changes. Missing/truncated history, offset gaps and a 100,000-record budget fail closed. Invalid/late/equal-time records are counted/dropped; unsupported revisions do not fabricate matches.
+- Matching reconstructs from complete retained input independently per partition on assignment, suppresses output for committed history, dedupes normalized retries and acknowledges output before committing new input. Fingerprinted consumer groups isolate incompatible geometry/parameter/topic changes. Missing/truncated history, offset gaps and a 100,000-record per-partition budget fail closed. Invalid/late/equal-time records are counted/dropped; unsupported revisions do not fabricate matches.
 - Normalizer and matcher now emit idle heartbeats and symbolic Kafka error codes. Required topics are preflighted; synchronous commit results are checked for per-partition errors. No raw passwords or broker error text are logged by application diagnostics.
 
 ## Validation and limits
@@ -24,7 +31,7 @@ Docker CLI exists but access to its daemon socket is denied in this session. No 
 | Workstream | Next action |
 | --- | --- |
 | Condense deployment | Build next unused version; keep normalization and deploy one matching instance with ROAD_QI_STAGE=match |
-| Kafka setup | Provision/verify four one-partition topics and prefixed group permissions; preserve normalized history from offset zero |
+| Kafka setup | Provision/verify four topics with verified fixed partition counts and prefixed group permissions; preserve normalized history from offset zero |
 | Simulation | Run one finite accelerated cycle, inspect normalized/matched output, then continuous mode |
 | Recovery gate | Restart matcher on broker, verify committed prefix is reconstructed without republishing, then verify new output and stable duplicate IDs across interruption |
 | Core algorithm | Journey/pass contracts and stop-separated statistics, slowdown evidence, traffic context and RQI |

@@ -77,7 +77,7 @@ def run_kafka():
                          "auto.offset.reset": "earliest", "allow.auto.create.topics": False,
                          "max.poll.interval.ms": 120000})
     producer = Producer({**config, "enable.idempotence": True, "delivery.timeout.ms": 10000,
-                         "queue.buffering.max.messages": 1000})
+                         "partitioner": "consistent", "queue.buffering.max.messages": 1000})
     stopping = False
 
     def stop(signum, frame):

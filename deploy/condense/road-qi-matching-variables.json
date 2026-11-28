@@ -25,14 +25,14 @@
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Normalized-position topic; one partition, full uncompacted history from offset zero required."
+    "about_variable": "Normalized-position topic; fixed partition count and full uncompacted history from offset zero on each partition."
   },
   {
     "env_name": "KAFKA_OUTPUT_TOPIC",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Separate matched-position output topic; one partition."
+    "about_variable": "Separate matched-position output topic; existing multiple partitions are supported."
   },
   {
     "env_name": "KAFKA_CONSUMER_GROUP",
