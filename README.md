@@ -35,6 +35,33 @@ The first position checks use only the standard library so they run before platf
 
 ## Condense integration
 
+### Normalization worker (second increment)
+
+Root `Dockerfile` starts `python -m adapters.condense.worker` using Python 3.12 and the pinned Kafka dependency in `requirements.txt`. Build context must be the repository root. This is a normal Kafka worker container; the actual Condense build/publish mapping remains to be verified. No Docker executable is available in the local development session, so no image build has been tested yet.
+
+The worker validates our existing position envelope, preserves source identity/event time, stamps receipt/processing times and adds `payload.speed_mps`. It does not compute road scores yet. In addition to authentication variables in `.env.example`, configure **our worker's** variables below through Condense's environment panel; these are not claimed platform-provided names:
+
+| Variable | Meaning |
+| --- | --- |
+| `KAFKA_BOOTSTRAP_SERVERS` | Organizer-supplied broker endpoints |
+| `KAFKA_SECURITY_PROTOCOL` | Supplied protocol, selected explicitly |
+| `KAFKA_TOPIC_PREFIX` | Exact assigned resource prefix, including delimiter if assigned |
+| `KAFKA_INPUT_TOPIC` | Existing prefixed raw-position topic |
+| `KAFKA_OUTPUT_TOPIC` | Different existing prefixed normalized-position topic |
+| `KAFKA_CONSUMER_GROUP` | Prefixed group dedicated to this worker |
+| `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` | Required for SASL, taken from organizer configuration |
+| `KAFKA_SSL_CA_LOCATION` | Optional mounted CA certificate path |
+
+Pre-create only approved topics within the assigned limits; do not guess the prefix from the workspace name. Broker reachability, authentication, certificates and deployment environment names are not yet tested. Never commit values. The worker does not automatically load `.env` files.
+
+Dependency-free offline transformation check:
+
+```sh
+python3 -m adapters.condense.worker --mode stdio < sim/output/highway-demo-001/positions.jsonl > sim/output/highway-demo-001/normalized.jsonl
+```
+
+Kafka mode uses explicit input-offset commits after confirmed output delivery. Invalid records are logged by category without payloads and deliberately dropped/committed. Unconfirmed output fails the process without committing that input, allowing replay on restart. A crash between delivery and offset commit can duplicate output; the event ID is preserved for downstream deduplication. Producer idempotence does not provide end-to-end exactly-once semantics. The Kafka client handles reconnect/retry; sustained delivery failure requires the deployment supervisor/operator to restart the failed process. No stateful recovery claim is made for this stateless normalization spike.
+
 Use Applications to inspect/create a custom Transform development application. Capture the starter entrypoint, dependency file, Dockerfile, environment-variable names, topic bindings and supported runtime. Do not share credential values. See [OPEN_ITEMS.md](docs/OPEN_ITEMS.md).
 
 Core processing and decisions will run in Condense. The local dry run is only for data generation/testing; the BFF will only consume processed decisions. Follow the connector budget in the build specification.
