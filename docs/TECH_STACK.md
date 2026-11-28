@@ -1,0 +1,49 @@
+# Configure26 technology baseline
+
+Recommended 28 November 2026 at the user's request to select the implementation stack. This records the engineering baseline; no deployment or dependency compatibility test has yet been performed.
+
+| Layer | Choice | Responsibility |
+| --- | --- | --- |
+| Streaming backbone | Organizer-managed Kafka and Condense custom Python deployments | Core normalization, matching, journey/pass state, segment scoring, joins, route scoring and alert decisions execute on Condense |
+| Core and simulator | Python | Pure state transitions/calculations, deterministic scenario generator and validation harness |
+| Kafka client | confluent-kafka | Python producers/consumers using assigned broker authentication and topic prefix; not a new Confluent Cloud account |
+| Contracts/config | Pydantic v2, JSON Schema 2020-12, PyYAML | Versioned models, explicit wire-schema validation and nullable production/proposed dev parameters |
+| Geometry | Shapely and pyproj | Directed polyline matching/buffering using a suitable metric CRS, explicit coordinate order conversion |
+| API/BFF | FastAPI and Uvicorn | Read processed outputs, materialize app views, expose REST snapshots and Server-Sent Events |
+| Persistence | PostgreSQL with psycopg | App projections/history, idempotent upserts and processor checkpoints if reachable from Condense; calculation remains in deployed Condense processors |
+| Frontend | React, TypeScript and Vite | Fleet dashboard and responsive driver-facing view |
+| UI | Tailwind CSS | Consistent responsive layout and visual states |
+| Map | Leaflet stable 1.x | Synthetic directed road overlays, vehicles and hazards; optional licensed basemap independent of detection |
+| Tests | pytest, Vitest, one Playwright end-to-end smoke path | Core/scenario tests, UI logic and live-view integration |
+| Local packaging | uv for Python, npm for web, Docker Compose for supporting services | Reproducible locked dependencies and local API/database setup; event core still runs on Condense |
+
+## Architectural boundary
+
+The BFF only consumes processed decisions and serves views. It does not run RQI, route ranking, SLA inference or hazard logic outside Condense. Keep Kafka credentials on trusted services. REST is for snapshots and user selections; SSE carries server-to-browser updates with sequence IDs, reconnect and resnapshot support. Use a dedicated consumer/materializer rather than duplicating Kafka consumers in each API worker. Start with a single BFF instance and bounded fan-out; scale deliberately if needed.
+
+## State and deployment gates
+
+Confirm the assigned Condense template's Python version, packaging hooks, native-wheel support, multi-topic IO and outbound database connectivity before implementing the adapters. Match the Python version to that image and pin tested dependencies in uv.lock/package-lock.json; do not select prerelease libraries. Leaflet 2 beta is not the default.
+
+PostgreSQL is the proposed durable store for the small hackathon workload, not a substitute streaming engine. Verify a reachable deployment and permissions before committing to processor checkpoint access. If Condense supplies a documented durable state facility, evaluate it for processor state while retaining PostgreSQL for app projections. Resolve the persistence adapter in the first deployed proof, not after writing the algorithm. Do not promise crash consistency merely because a database exists: define atomic state updates/output outbox and offset/replay handling, and publish outbox outputs from Condense. No external worker may take over core decision processing to bypass runtime restrictions.
+
+Keep local dictionaries as caches only; document bootstrapping/recovery. Do not assume Condense can reach a database running on a team member's laptop. Hosting provider, credentials and network path remain deployment decisions requiring an actual connectivity test. Follow the connector budget in the build spec; do not create one connector per Python module.
+
+## Routes, UI and simulation
+
+Use predefined candidate routes on a synthetic connected road graph for the first demo. Shapely handles geometry, not navigation; route ranking runs on Condense using the specified ordered segments. The map renders results. Add a live navigation provider only if the team later needs unrestricted origin/destination routing. Tile service licensing/attribution and availability must be checked if a basemap is used; support a tile-free synthetic map for reproducibility.
+
+Build driver alerts and route choice as a responsive view in the same React project initially. Native React Native packaging remains a later delivery choice, not a prerequisite for validating the pipeline. Preserve the build spec's feature priorities; this document does not remove the planned maintenance/SLA extensions.
+
+No ML/LLM inference is required for the initial algorithm. Use explicit rules and evidence. Avoid introducing Redis, Spark, Databricks, another broker, or an independent routing microservice until a concrete requirement justifies them.
+
+## First implementation milestone
+
+Verify one actual Condense Python deployment with a synthetic Kafka input, schema normalization, checkpoint/replay proof, output publication and BFF visibility. Then scaffold core/simulator/contracts/API/web using the same locked runtime dependencies. Performance and compatibility remain unverified until this milestone passes.
+
+## Primary documentation checked
+
+- Condense Python/Java/Scala support: https://docs.zeliot.in/condense/introduction-to-condense/why-condense
+- Confluent Python Kafka client: https://docs.confluent.io/kafka-clients/python/current/overview.html
+- FastAPI: https://fastapi.tiangolo.com/
+- Leaflet: https://leafletjs.com/
