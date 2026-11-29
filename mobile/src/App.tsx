@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, openStream, type StreamState } from '@shared/api'
 import { ageLabel, CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
+import { humanize, jobName, routeName, segmentName, vehicleName } from '@shared/names'
 import type { Alert, DriverMe, Health, IdleRow, Job, RoadClass, Vehicle } from '@shared/types'
 import { Tour } from './Tour'
 
@@ -34,7 +35,7 @@ function RoadAhead({ me, hazardLegId }: { me: DriverMe; hazardLegId: string | nu
   return (
     <section className="card" aria-label="Road ahead on your route" data-tour="road">
       <h2>Road ahead</h2>
-      <div className="strip" role="img" aria-label={me.route.map((l) => `${l.segment_id} ${CLASS_LABEL[l.class]} ${fmtMetres(l.length_m)}`).join(', ')}>
+      <div className="strip" role="img" aria-label={me.route.map((l) => `${segmentName(l.segment_id)} ${CLASS_LABEL[l.class]} ${fmtMetres(l.length_m)}`).join(', ')}>
         {me.route.map((l) => (
           <div key={l.segment_id} className={`leg leg-${l.class}${l.freshness === 'stale' ? ' leg-stale' : ''}${l.segment_id === hazardLegId ? ' leg-hazard' : ''}`} style={{ flexGrow: l.length_m }} />
         ))}
@@ -44,7 +45,7 @@ function RoadAhead({ me, hazardLegId }: { me: DriverMe; hazardLegId: string | nu
         {me.route.map((l) => (
           <li key={l.segment_id}>
             <span className={`key key-${l.class}`} aria-hidden="true" />
-            <span>{l.segment_id}</span>
+            <span>{segmentName(l.segment_id)}</span>
             <span className="sub">{CLASS_LABEL[l.class]}{l.freshness === 'stale' ? ', stale' : ''}</span>
             <span className="num r">{fmtMetres(l.length_m)}</span>
           </li>
@@ -61,25 +62,25 @@ function DeliveryCards({ job }: { job: Job }) {
   if (job.status === 'completed') {
     return (
       <section className="card" aria-label="Delivery finished">
-        <h2>Delivery {job.job_id} finished</h2>
+        <h2>{jobName(job.job_id)} finished</h2>
         <p>{job.sla_status === 'late' ? `Arrived ${(job.delay_estimate_s / 60).toFixed(1)} min after the window ended.` : 'Arrived inside the delivery window.'}</p>
       </section>
     )
   }
   const rec = job.routes.find((r) => r.route_id === job.recommended_route_id) ?? job.routes[0]
-  if (!rec) return <section className="card" aria-label="Route unavailable"><h2>Delivery {job.job_id}</h2><p>{job.reason_summary}</p></section>
+  if (!rec) return <section className="card" aria-label="Route unavailable"><h2>{jobName(job.job_id)}</h2><p>{humanize(job.reason_summary)}</p></section>
   const warn = job.sla_status === 'late' || job.sla_status === 'at_risk'
   return (
     <>
       {warn && (
         <section className="alert" aria-live="assertive" aria-label="Delivery delay warning">
           <h2>{job.sla_status === 'late' ? 'Delivery will be late' : 'Delivery at risk'}</h2>
-          <p>{job.job_id}: {job.sla_status === 'late' ? `about ${(job.delay_estimate_s / 60).toFixed(1)} min after the window ends` : 'arrival is close to the end of the window'}.</p>
-          {job.suggestion && <p className="sub">{job.suggestion}</p>}
+          <p>{jobName(job.job_id)}: {job.sla_status === 'late' ? `about ${(job.delay_estimate_s / 60).toFixed(1)} min after the window ends` : 'arrival is close to the end of the window'}.</p>
+          {job.suggestion && <p className="sub">{humanize(job.suggestion)}</p>}
         </section>
       )}
       <section className="card" aria-label="Current delivery">
-        <h2>Delivery {job.job_id}</h2>
+        <h2>{jobName(job.job_id)}</h2>
         <dl className="facts">
           <div><dt>Stop</dt><dd className="num">{job.current_stop_sequence} of {job.total_stops}</dd></div>
           <div><dt>Window ends</dt><dd className="num">{fmtTime(job.delivery_window_end)}</dd></div>
@@ -88,19 +89,19 @@ function DeliveryCards({ job }: { job: Job }) {
         <p className="sub">Status: {SLA_TEXT[job.sla_status]}. Priority {job.delivery_priority}, {job.cargo_sensitivity} cargo.</p>
       </section>
       <section className="card" aria-label="Recommended route">
-        <h2>Recommended route {rec.route_id}</h2>
-        <p>{job.reason_summary}</p>
+        <h2>Recommended: {routeName(rec.route_id)}</h2>
+        <p>{humanize(job.reason_summary)}</p>
         <ul className="legs">
           {job.routes.map((r) => (
             <li key={r.route_id}>
               <span aria-hidden="true" />
-              <span>{r.route_id}{r.route_id === rec.route_id ? ', recommended' : ''}</span>
+              <span>{routeName(r.route_id)}{r.route_id === rec.route_id ? ', recommended' : ''}</span>
               <span className="sub">{SLA_TEXT[r.sla_status]}, {r.poor_km.toFixed(1)} km poor</span>
               <span className="num r">{r.eta_min.toFixed(1)} min</span>
             </li>
           ))}
         </ul>
-        <p className="sub">ETA and costs use mock speeds until the route stage exists.</p>
+        <p className="sub">Times and costs are estimates based on sample speeds.</p>
       </section>
     </>
   )
@@ -210,7 +211,7 @@ export default function App() {
         <label className="field" data-tour="vehicle">
           <span>Vehicle</span>
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-            {options.map((v) => <option key={v}>{v}</option>)}
+            {options.map((v) => <option key={v} value={v}>{vehicleName(v)}</option>)}
           </select>
         </label>
       </header>
@@ -224,7 +225,7 @@ export default function App() {
 
       {error && !me && (noneLive || error.includes('404') ? (
         <p className="state" role="status">
-          <strong>{noneLive ? 'No trucks are sending data right now.' : `${vehicleId} is not live right now.`}</strong>{' '}
+          <strong>{noneLive ? 'No trucks are sending data right now.' : `${vehicleName(vehicleId)} is not live right now.`}</strong>{' '}
           {noneLive ? 'This screen updates by itself when a truck starts.' : 'Pick another vehicle above. This screen updates by itself.'}
         </p>
       ) : (
@@ -238,19 +239,19 @@ export default function App() {
             <section className={`alert${stale ? ' alert-stale' : ''}`} aria-live="assertive" aria-label="Bad road ahead" data-tour="status">
               <h2>Bad road ahead</h2>
               <p className="big num">{hazardAlert.distance_to_hazard_m !== null ? fmtMetres(hazardAlert.distance_to_hazard_m) : 'no data'}</p>
-              <p>{hazardAlert.context.segment_id}{hazardLegInfo ? `, ${fmtMetres(hazardLegInfo.length_m)} of ${CLASS_LABEL[sc(hazardLegInfo.class)].toLowerCase()} road` : ''}, {hazardAlert.direction_id}.</p>
-              <p className="sub">Evidence {ageLabel(hazardAlert.last_evidence_at, nowIso)}. Slow down and keep distance.</p>
+              <p>{hazardAlert.context.segment_id ? segmentName(hazardAlert.context.segment_id) : 'Road ahead'}{hazardLegInfo ? `, ${fmtMetres(hazardLegInfo.length_m)} of ${CLASS_LABEL[sc(hazardLegInfo.class)].toLowerCase()} road` : ''}, {hazardAlert.direction_id}.</p>
+              <p className="sub">Last seen {ageLabel(hazardAlert.last_evidence_at, nowIso)}. Slow down and keep distance.</p>
             </section>
           ) : me.route[0]?.class === 'poor' && me.route[0].segment_id === vehicle?.segment_id ? (
             <section className="alert" aria-live="assertive" aria-label="On a bad road" data-tour="status">
               <h2>You are on a bad road</h2>
-              <p>{vehicle?.segment_id}, {CLASS_LABEL.poor.toLowerCase()} surface, {fmtMetres(me.route[0].length_m)} long.</p>
+              <p>{vehicle?.segment_id ? segmentName(vehicle.segment_id) : 'This road'}, {CLASS_LABEL.poor.toLowerCase()} surface, {fmtMetres(me.route[0].length_m)} long.</p>
               <p className="sub">Keep speed low and watch for damage to cargo and tyres.</p>
             </section>
           ) : me.meta.capabilities?.hazards === false ? (
             <section className="card" aria-label="Hazard warnings unavailable" data-tour="status">
               <h2>Hazard warnings not available</h2>
-              <p className="sub">The hazard stage is not deployed yet, so this app cannot warn you about bad roads ahead. Road quality below comes from fleet speed evidence only.</p>
+              <p className="sub">Hazard warnings are not switched on yet, so this app cannot warn you about bad roads ahead. The road quality below comes from recent trucks.</p>
             </section>
           ) : (
             <section className="card calm" aria-label="No hazard ahead" data-tour="status">
@@ -264,17 +265,17 @@ export default function App() {
           {opsOff && (
             <section className="card" aria-label="Delivery and vehicle information unavailable">
               <h2>Delivery and vehicle information</h2>
-              <p className="sub">Route, delivery and vehicle-health stages are not deployed yet, so nothing is shown rather than made-up values.</p>
+              <p className="sub">Delivery and vehicle information is not switched on yet, so nothing is shown rather than made-up values.</p>
             </section>
           )}
 
           <RoadAhead me={me} hazardLegId={hazardLeg} />
 
           <section className="card" aria-label="Vehicle" data-tour="truck">
-            <h2>{vehicleId}</h2>
+            <h2>{vehicleName(vehicleId)}</h2>
             <dl className="facts">
               <div><dt>Speed</dt><dd className="num">{vehicle ? `${vehicle.speed_kmh} km/h` : 'no data'}</dd></div>
-              <div><dt>On segment</dt><dd className="num">{vehicle?.segment_id ?? 'no data'}</dd></div>
+              <div><dt>On road</dt><dd>{vehicle?.segment_id ? segmentName(vehicle.segment_id) : 'no data'}</dd></div>
               <div><dt>Last update</dt><dd className="num">{fmtTime(lastAt)}</dd></div>
             </dl>
           </section>
