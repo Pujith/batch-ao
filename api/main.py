@@ -27,6 +27,7 @@ from api import ops
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP_VERSION = "mock-world-v1"
@@ -645,3 +646,11 @@ def driver_vehicle(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
     idle = next((r for r in ops.mock_idle(WORLD, now)["rows"] if r["asset_id"] == vehicle), None)
     mine = [a for a in alerts(now) if a["asset_id"] == vehicle and a["alert_type"] in ("maintenance", "idle")]
     return {"meta": meta(now), "available": True, "health": h, "idle": idle, "alerts": mine}
+# Keep the API usable on Python-only hosts without a frontend build.
+web_dist = ROOT / "web" / "dist"
+if web_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(web_dist), html=True), name="web")
+else:
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def backend_root() -> dict[str, str]:
+        return {"service": "Road-QI API", "health": "/healthz", "docs": "/docs"}

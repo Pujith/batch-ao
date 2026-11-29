@@ -7,6 +7,9 @@ Skipped when FastAPI is not installed. Run with:
 import importlib
 import os
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 try:
     from fastapi.testclient import TestClient
@@ -19,6 +22,37 @@ def load_app(source: str, **extra):
     os.environ.update(BFF_SOURCE=source, **extra)
     import api.main as main
     return importlib.reload(main)
+
+
+@unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
+class BackendHostingTests(unittest.TestCase):
+    def test_without_frontend_build_root_and_api_respond(self):
+        with patch.object(Path, 'is_dir', return_value=False):
+            main = load_app('mock')
+        try:
+            with TestClient(main.app) as client:
+                self.assertEqual(client.get('/').json()['service'], 'Road-QI API')
+                self.assertEqual(client.head('/').status_code, 200)
+                self.assertEqual(client.get('/healthz').status_code, 200)
+                self.assertEqual(client.get('/api/meta').status_code, 200)
+        finally:
+            importlib.reload(main)
+
+    def test_with_frontend_build_serves_html_and_preserves_api(self):
+        from fastapi.staticfiles import StaticFiles
+        with TemporaryDirectory() as directory:
+            Path(directory, 'index.html').write_text('<html>Road-QI dashboard</html>')
+            with patch.object(Path, 'is_dir', return_value=True), patch(
+                'fastapi.staticfiles.StaticFiles',
+                side_effect=lambda **kwargs: StaticFiles(directory=directory, html=True),
+            ):
+                main = load_app('mock')
+            try:
+                with TestClient(main.app) as client:
+                    self.assertIn('Road-QI dashboard', client.get('/').text)
+                    self.assertEqual(client.get('/api/meta').status_code, 200)
+            finally:
+                importlib.reload(main)
 
 
 @unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
