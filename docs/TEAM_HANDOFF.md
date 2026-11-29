@@ -1,80 +1,60 @@
-# Team handoff — 29 November 2026 (IST)
+# Road QI team handoff
 
-**Deploying the dashboard and mock API: start with [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)** (one root-level Vercel project, gates and checklist). The PWA can remain separate; Kafka mode still needs an external always-on reader and durable projection. **Frontend or data work: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).** It names every active/unused/historical topic, explains writers/readers, gives exact JSON paths, static map geometry, revision/upsert keys, partition/retention status and backend-consumer guidance. It is the current topic reference; older AI_USAGE entries describe their date.
+Updated 29 November 2026 (IST). This is the starting point for teammates. AI assistants should also read [AI_CONTEXT.md](AI_CONTEXT.md). Current code baseline is `afd69ae`; exact deployed image versions need owner verification.
 
-## Product and current delivery
+## Product
 
-Road-QI infers suspicious road stretches from repeated localized vehicle slowdowns with traffic context. Current demo uses synthetic highway geometry and explicitly PROPOSED speed-only scoring. It is not physical roughness measurement. Core processing stays in Condense; the BFF in `api/` only projects processed output for the two browser apps (`web/` fleet manager dashboard, `mobile/` driver PWA).
+Road QI helps fleet operators and individual vehicle owners identify difficult road stretches, compare route costs and assess delivery deadlines using vehicle observations. The current demo uses synthetic road geometry, vehicle telemetry and proposed speed-only scoring. Repeated slowdown supports a poor-road indication; traffic, gradients, vehicle condition and real road roughness need further validation.
 
-All four workers are now user-reported running:
+## Processing and hosting
 
-| Deployment/role | Input -> output (prepend batch-ao_-) | Behavior |
-| --- | --- | --- |
-| New normalizer / normalize | positions -> positions-normalized | Validate, preserve source identity/time, add speed_mps/provenance |
-| road-qi-matcher / match | positions-normalized -> positions-matched-scoring | Directed road match/unmatched diagnostics |
-| road-qi-passes / passes | positions-matched-scoring -> road-evidence-v2 | Vehicle passes, moving/stop statistics and prior journey references |
-| road-qi-scorer / rqi | road-evidence-v2 -> rqi-segments | Independent-vehicle and explicit traffic evidence -> proposed RQI |
+| Deployment | Role | Input | Output |
+| --- | --- | --- | --- |
+| road-qi-simulator | simulate | Synthetic scenario plus job-decisions feedback | positions, sim-control, traffic/control copies on road-evidence-v2 |
+| road-qi | normalize | positions | positions-normalized |
+| road-qi-matcher | match | positions-normalized | positions-matched-scoring |
+| road-qi-passes | passes | positions-matched-scoring | road-evidence-v2 |
+| road-qi-scorer | rqi | road-evidence-v2 | rqi-segments |
+| road-qi-decisions | decide | positions-matched-scoring and rqi-segments, bundled jobs | job-decisions |
 
-**Planned fifth worker (Phase 2, code and tests done, not deployed):**
+Every topic cell above uses prefix `batch-ao_-`. The normalizer's display name has varied. `ROAD_QI_STAGE` selects behavior, scoring uses `ROAD_QI_SCORING_PROFILE=proposed-dev`, and decisions use `ROAD_QI_ROUTING_PROFILE=proposed-dev`. Keep one intended instance of each role and count every workspace deployment against organizer quotas.
 
-| Deployment/role | Input -> output (prepend batch-ao_-) | Behavior |
-| --- | --- | --- |
-| road-qi-decisions / decide | positions-matched-scoring + rqi-segments -> job-decisions | Ranks candidate routes and judges each delivery window for hardcoded synthetic jobs (`config/jobs.dev.json`); publishes route_costs and SLA alerts. The output topic exists; it needs one Condense Transform and changes nothing in the other workers: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
+Core calculations and decisions run in Condense. FastAPI on Render consumes processed scores, positions and delivery decisions and serves REST/SSE. The React dashboard and driver PWA on Vercel consume that API. The latest read-only Render check confirms Kafka connectivity, stored data and fresh incoming events. The browser's cross-origin setup and latest rerouting rollout still need a complete recorded walkthrough.
 
-Names do not select roles: ROAD_QI_STAGE does. Scoring requires ROAD_QI_SCORING_PROFILE=proposed-dev. Current evidence-v2 has one partition; matched/scored topics have two. Older normalizer names included road-qi-v2 and road-qi-2; latest exact display name is not independently inventoried. Guided scoring version is 0.0.7; per-image source SHA is not independently confirmed.
+## Fourth-truck story and rollout
 
-The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batch-ao_-road-evidence-v2 as well as raw/control bindings; without explicit traffic the corresponding run remains unknown. It publishes closed-world synthetic fleet-count density upper bounds, not real traffic or road-quality labels. Ground truth must never colour the map as an inferred result.
+Three probes drive the main corridor. Once their evidence is available, TRUCK_004 departs and approaches the fork. The source consumes a fresh same-run JOB_9924 recommendation for R_B, logs `sim_route_accepted`, then emits GPS along DETOUR_1/2/3 and HW_RECOVERY. Matching confirms movement; the decision worker updates the delivery's planned route to R_B and records the route change in its reason text. A missing recommendation stops the source with a timeout; it does not create a fake turn.
 
-## Frontend, BFF and phases (state at 29 November 2026)
+The detour's quality remains unknown with insufficient supporting vehicles. A 60 km/h detour speed is an explicit synthetic source assumption. Default normal-speed probing takes roughly eight minutes; `ROAD_QI_SIM_SPEEDUP=10` gives an accelerated rehearsal using the scenario clock.
 
-| Phase | Apps | Data |
-| --- | --- | --- |
-| 1: road quality, hazards | Built (dashboard map, segment detail; driver bad-road card, road-ahead strip, offline) | **Real**: RQI and matched positions through the BFF. Hazard zones and hazard-ahead alerts need a hazard stage that does not exist |
-| 2: routes, deliveries, delivery alerts | Built (Routes, Deliveries, Alerts; driver delivery, route, delay warning) | **Real after the `decide` stage is deployed** and `KAFKA_DECISIONS_TOPIC` is set; mock fixtures otherwise |
-| 3: vehicle health, maintenance, idle, truth | Built | Mock fixtures only; no health or idle stage. Truth versus detected and BFF health are real |
+Import the updated [simulator JSON](../deploy/condense/road-qi-simulator-variables.json) in the draft before publication. Preserve the other workers' declarations when sharing an application. Publish the next unused image version. Update matcher, passes, scorer and decisions first, verify startup/replay, then start the simulator last. The matching/scoring geometry fingerprint changes and requires retained history. Follow [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md). No additional topic is required.
 
-The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; the Vite dashboard (`web/`) is deployed separately from the public API, while Kafka mode requires an always-on reader and durable projection.
+## Frontend sources
 
-## Verified evidence
+- Live Kafka mode shows processed Condense results. Use **Exit demo** and select the new run/JOB_9924 for the rerouting demonstration.
+- `?demo=1` requests built-in synthetic API fixtures even when the backend runs Kafka mode. It demonstrates UI features independently of the pipeline.
+- `BFF_SOURCE=mock` serves fixtures by default. File replay is also supported.
+- Health, maintenance, idle and hazard UI features have fixture data; their live Kafka stages remain unavailable. Delivery alerts are implemented and live.
 
-- Finite simulator delivered 1108 positions. Uploaded worker logs confirm 1108 new normalized/matched outputs (1100 matched, eight explicit unmatched), no application errors.
-- Matcher restart replayed 1110 cumulative records with zero republished output.
-- Latest pass logs advanced from 1109 inputs/nine passes to 2217 inputs/18 passes: nine new passes for 1108 additional matched records.
-- Scorer first replayed nine earlier evidence records without republishing. Fresh run then consumed 25 new evidence inputs and emitted 51 updates; latest logs classify HW_SLOW poor, HW_RECOVERY good and HW_APPROACH unknown. Multiple score updates are not independent vehicle votes.
-- Frontend end to end (observed by the assistant, not user logs): a fresh simulator run (`e2e-phase1`) went through the deployed workers; the BFF in Kafka mode, reading the live topics read-only, applied the new RQI and matched records without drops, and the dashboard showed HW_SLOW poor, HW_RECOVERY good, HW_APPROACH unknown, with the source chip "Synthetic scenario via Kafka".
-- Phase 2 stage verified offline only: a full synthetic run through the planner (JOB_9921 late alert then cleared on arrival, JOB_9922 on track, JOB_9923 at risk), worker tests with broker doubles and BFF API tests. Never run against the broker; `job-decisions` exists but was empty at the last read-only check.
-- Full latest RQI payload has not yet been fetched. Local sample JSON is labelled example, not live evidence. Broker reset/timeouts were followed by successful output; do not call all future connectivity problems resolved.
+Backend `https://road-qi-backend.onrender.com` needs `BFF_SOURCE=kafka`, processed-topic bindings and exact `BFF_CORS_ORIGINS`. `VITE_API_BASE` can override the frontend's current Render default; redeploy the frontend after a build-time URL change. Credentials stay on trusted hosts. Render Free can sleep, so check health/data before presenting.
 
 ## Read next
 
 | File | Purpose |
 | --- | --- |
-| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** standalone Vercel dashboard, separate public API, optional mobile deployment, Kafka gates and verification checklist |
-| [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) | Phase 2 route cost and SLA stage: topics, deployment steps, behaviour and limits |
-| [FRONTEND.md](FRONTEND.md) | Frontend/BFF package structure, components, API contract, rules |
-| [../DESIGN.md](../DESIGN.md) | Locked design system (Furrow, light only) |
-| [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md) | Current topic inventory, UI feeds, fields and read-side integration |
-| [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md) | Reproduce/deploy passes and scoring; profiles, source traffic, limits |
-| [CONDENSE_MAPPING.md](CONDENSE_MAPPING.md) | Current stage/binding/key map |
-| [STATUS.md](STATUS.md) | Delivery evidence and open work |
-| [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md) | Publisher, normalization/matching operation and historical recovery incident |
-| [CONTRACTS_AND_MATCHING.md](CONTRACTS_AND_MATCHING.md) | Contract/matching foundation |
-| [CONNECTOR_BUDGET.md](CONNECTOR_BUDGET.md) | Actual/conditional topic and component counts |
-| [CONFIGURE26_BUILD_SPEC.md](CONFIGURE26_BUILD_SPEC.md) | Accepted scope; planned features are not all implemented |
-| [AI_USAGE.md](AI_USAGE.md) | Dated implementation, validation and corrections |
+| [AI_CONTEXT.md](AI_CONTEXT.md) | Concise repository handoff for the next AI assistant |
+| [STATUS.md](STATUS.md) | Verified evidence and remaining rollout work |
+| [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md) | Independent source, feedback variables and visible diversion |
+| [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) | Jobs, ETA/window rules, route adoption and alerts |
+| [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md) | Exact topic names, fields and projection keys |
+| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | Render/Vercel environment and verification |
+| [FRONTEND.md](FRONTEND.md) | Components, API and live versus fixture capabilities |
+| [CONDENSE_MAPPING.md](CONDENSE_MAPPING.md) | Runtime bindings and geometry |
+| [CONNECTOR_BUDGET.md](CONNECTOR_BUDGET.md) | Six planned deployments and seven active topic names |
+| [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md), [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md) | Scoring and retained-history operation; earlier incidents labelled historical |
+| [CONTRACTS_AND_MATCHING.md](CONTRACTS_AND_MATCHING.md) | Schemas, geometry and matching behavior |
+| [TECH_STACK.md](TECH_STACK.md), [../DESIGN.md](../DESIGN.md) | Implemented stack and visual rules |
+| [AI_USAGE.md](AI_USAGE.md) | Dated AI assistance and validation |
+| [CONFIGURE26_BUILD_SPEC.md](CONFIGURE26_BUILD_SPEC.md) | Accepted intended scope, including future work |
 
-Schemas and complete local examples: schemas/ and fixtures/valid/. Static map reference: config/reference-segments.dev.json. Code: adapters/condense/{app,worker,match_worker,score_worker,decision_worker}.py, core/{matching,scoring,routing,contracts}.py, sim/{publish,jobs}.py, api/{main,kafka_source,ops}.py, web/, mobile/, shared/. Current local suite: 119 passing tests with FastAPI installed (the API tests are skipped without it); runtime/broker cases use doubles except separate user-supplied live evidence.
-
-## Important operations
-
-- Changing a Condense env declaration requires draft -> start IDE -> add/import -> save -> republish before it appears in deployment form. Do not discover missing declarations during deployment. Publisher evidence variable is terminal-only.
-- PyPI timeouts were fixed using organizer HTTPS mirror; Dockerfile now includes that mirror separately from IDE pip settings. New IDE containers may lose cached Git authentication; use authorized token privately, not account password or token-bearing URLs.
-- Thirty-minute retention expired early history. Current normalized topic was recreated with reported one-day retention. Retention on new scoring topics still needs organizer verification. Preserve history for replay; no offset reset can restore expired records.
-- Replay is bounded, offset-zero and at least once, not durable checkpoints/exactly once. New fingerprinted groups can intentionally republish history. Deduplicate/upsert outputs.
-- Preview Logs numeric field controls displayed line count (1000 exposed history). Startup/green status alone does not prove processing. Full topic guide records temporary batch-fetch behavior and how to inspect safely.
-
-## Remaining work
-
-Deploy the Phase 2 `decide` stage and the combined dashboard/mock API (see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)); for Kafka mode, choose the external reader host and check broker reachability from it; fetch the latest RQI payload. Still missing in the pipeline: hazard stage, vehicle health join and idle stage (Phase 3 and hazard alerts show "not deployed" or mock data). Full confounders, session timeout, wall-clock scoring emission heartbeat, watermarks, late revisions, durable checkpoints/outbox, health, stretches/hazards, route decisions and broad load/crash proofs remain incomplete. Do not promise those on the dashboard.
-
-Suggested AI prompt (deployment): "Read docs/FRONTEND_DEPLOYMENT_HANDOFF.md, docs/FRONTEND.md, docs/DECISIONS_RUNBOOK.md and docs/TEAM_HANDOFF.md. Help me deploy web/ and the mock API together as one root-level Vercel project; keep mobile/ optional and plan Kafka mode around an external always-on reader and durable projection. Keep inference in Condense, never ask for or accept credentials, and say what is unverified instead of guessing."
+All 132 local tests passed at the rerouting baseline; Docker/latest hosted rollout remain unverified. Preserve offset-zero history, fixed layout and existing recovery guards. Later work includes real-road pilots, vibration/health/traffic evidence, durable checkpoints/projections, watermarks and production load/recovery proof.

@@ -1,21 +1,28 @@
-# Current Condense pipeline mapping — 29 November 2026
+# Condense pipeline mapping
 
-Authoritative topic and frontend reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Earlier normalized-v2/matched-v2 and road-evidence bindings are historical, not the current flow.
+Updated 29 November 2026 (IST). Topic prefix is `batch-ao_-`. Current baseline `afd69ae`; the live rerouting upgrade is pending verification.
 
-| Role / deployment | Input | Output | Key / behavior |
+| Role / deployment | Reads | Writes | Behavior |
 | --- | --- | --- | --- |
-| IDE simulator | Synthetic scenario | `batch-ao_-positions` | asset_id, raw position |
-| Normalizer / new road-qi deployment | `batch-ao_-positions` | `batch-ao_-positions-normalized` | asset_id; normalized event_type remains position |
-| road-qi-matcher / match | `batch-ao_-positions-normalized` | `batch-ao_-positions-matched-scoring` | asset_id; matched_position with source_position and match diagnostics |
-| road-qi-passes / passes | `batch-ao_-positions-matched-scoring` | `batch-ao_-road-evidence-v2` | segment_id; pass_observation, nine new passes on verified scoring run |
-| IDE simulator evidence export | Explicit synthetic traffic and scenario clocks | `batch-ao_-road-evidence-v2` | segment_id for segment_traffic; sim_run_id for sim_control |
-| IDE simulator lifecycle | Scenario clock | `batch-ao_-sim-control` | sim_run_id; lifecycle source stream; scorer reads copied controls on evidence instead |
-| road-qi-scorer / rqi | `batch-ao_-road-evidence-v2` | `batch-ao_-rqi-segments` | segment_id; revisioned road scores, live poor/unknown/good outputs confirmed |
-| road-qi-decisions / decide (Phase 2, planned, not deployed) | `batch-ao_-positions-matched-scoring` + `batch-ao_-rqi-segments`; jobs from `config/jobs.dev.json` (no topic) | `batch-ao_-job-decisions` (exists) | job_id; `route_costs` and `alert`; rebuilds state from retained input, publishes nothing for history, no offset commits. [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
-| Dashboard BFF (`api/`, implemented) | rqi-segments + positions-matched-scoring (+ job-decisions when `KAFKA_DECISIONS_TOPIC` is set) | REST and SSE for `web/` and `mobile/` | Read-side projection only; in memory, single instance, no offset commits; no inference or Kafka secrets in the browser |
-| Static reference | `config/route-network.dev.json` | Route-only detour roads for the map | Not seen by the matcher; no vehicle drives them, so no quality evidence |
-| Static reference | `config/reference-segments.dev.json` | Static map geometry | No Kafka topic; versioned, truth-free directed polylines |
+| simulate / road-qi-simulator | Synthetic scenario; job-decisions | positions, sim-control, road-evidence-v2 | Three probes then fourth-truck decision feedback; one independent source |
+| normalize / road-qi | positions | positions-normalized | Validates position and units/provenance |
+| match / road-qi-matcher | positions-normalized | positions-matched-scoring | Directed match and explicit unmatched diagnostics |
+| passes / road-qi-passes | positions-matched-scoring | road-evidence-v2 | Per-vehicle pass and prior-journey statistics |
+| rqi / road-qi-scorer | road-evidence-v2 | rqi-segments | Independent-vehicle speed evidence, traffic context and freshness |
+| decide / road-qi-decisions | positions-matched-scoring, rqi-segments; bundled jobs | job-decisions | Route costs, SLA status, alerts and route adoption from movement |
+| FastAPI on Render | rqi-segments, positions-matched-scoring, job-decisions | REST/SSE | Read-side in-memory projection for Vercel apps |
 
-Scoring uses profile proposed-dev, one replica per deployed role and currently a one-partition evidence-v2 topic. Input-history reconstruction is bounded to 100,000 records per partition; preserve required offset-zero history and fixed layout. Latest repository routing also supports multi-partition evidence topics with all writers pinned to partition zero and nonzero lanes checked empty. Local state is not a production checkpoint/outbox or exactly-once guarantee.
+Positions and matched events use asset keys, scores and passes use segment keys, controls use run keys, and delivery outputs use job keys. Evidence combines pass_observation, segment_traffic and sim_control; all evidence writers use partition 0. Inspect event_type before decoding.
 
-User logs now confirm finite live publishing, normalizer/matcher outputs, basic matcher restart recovery, pass generation and RQI classifications. The BFF has read live RQI and matched records and the dashboard displayed them (observed once); a complete RQI JSON was not fetched in the broker UI. The Phase 2 stage and its topics are not yet live. Full watermarks, broad confounders, late revisions, production checkpoints, hazards/routes/health stages remain future work.
+## Geometry and jobs
+
+- Matcher and scoring workers load `config/reference-segments.rerouting.dev.json`, containing the original roads plus connected DETOUR_1/2/3.
+- The frontend/BFF geometry uses `config/reference-segments.dev.json` plus `config/route-network.dev.json`. Coordinates use latitude/longitude; GeoJSON reverses that order.
+- Decisions load `config/jobs.four-trucks.dev.json`; JOB_9924 belongs to TRUCK_004. Route R_A is the main corridor and R_B includes the detour. Original three-truck files remain available for offline regression.
+- The simulator consumes same-run JOB_9924 recommendations, then publishes detour GPS. Decisions change the job's planned route only after matched movement confirms the alternative.
+
+## Profiles, deployment and recovery
+
+Scoring uses `ROAD_QI_SCORING_PROFILE=proposed-dev`; decisions use `ROAD_QI_ROUTING_PROFILE=proposed-dev`. The source uses `ROAD_QI_STAGE=simulate`, its own `KAFKA_CONSUMER_GROUP`, `KAFKA_DECISIONS_TOPIC` and optional `ROAD_QI_SIM_SPEEDUP`. Full declarations and rollout order are in [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).
+
+One replica per role. Seven active topics include job-decisions. No new topic is needed for rerouting. Match/pass/score reconstruction requires complete retained history and fixed layouts. Historical normalized-v2/matched-v2/road-evidence examples do not select the current bindings. See [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md) for exact names and fields.

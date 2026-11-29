@@ -2,23 +2,24 @@
 
 Updated 29 November 2026 (IST). This is the **current topic/binding reference**, replacing older topic examples in historical logs. It reflects the configurations agreed with Pujith and supplied live worker logs, not a fresh broker inventory. Names include the exact assigned prefix `batch-ao_`. No topic creation/deletion is performed by this documentation update.
 
-## Frontend: start with these two streams
+## Frontend data streams
 
 | UI feature | Backend consumes | What it supplies |
 | --- | --- | --- |
 | Road colours, RQI cards, confidence, support and explanations | **`batch-ao_-rqi-segments`** | Final processed `rqi_segment` decisions; latest revision per run/segment/direction |
 | Moving vehicle markers, speed, heading, matched road/progress | **`batch-ao_-positions-matched-scoring`** | `matched_position`, including original normalized position and matched/unmatched diagnostics |
-| Static road lines and segment names | **Repository `config/reference-segments.dev.json`** | Directed synthetic road geometry and lengths; no Kafka topic or quality labels required |
+| Routes, delivery deadlines and delay alerts | **`batch-ao_-job-decisions`** | `route_costs` / `alert`, latest revision per run/job |
+| Static road lines and segment names | **Repository `config/reference-segments.dev.json` plus `config/route-network.dev.json`** | Directed synthetic road geometry and lengths; no Kafka topic or quality labels required |
 
-Use `batch-ao_-road-evidence-v2` only for an optional pass/traffic diagnostics view. Raw input and simulation clock topics are not road-score feeds. The current app does not publish hazard, route-cost, SLA, health-attribution or charging-station decisions; do not invent those as live data.
+Use `batch-ao_-road-evidence-v2` only for an optional pass/traffic diagnostics view. Raw input and simulation clock topics are not road-score feeds. The decision worker publishes route costs and delivery SLA alerts. Hazard, health-attribution and charging-station inference remain outside the live pipeline.
 
-The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. The repository provides a BFF in `api/` (REST and Server-Sent Events, Kafka mode reads exactly these two topics, plus `job-decisions` when `KAFKA_DECISIONS_TOPIC` is set) and the apps in `web/` and `mobile/`; see [FRONTEND.md](FRONTEND.md). The Vite dashboard and API deploy as separate public services; Kafka mode still requires an always-on reader and durable read model. See [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
+The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. The repository provides a BFF in `api/` (REST and Server-Sent Events, Kafka mode reads road scores, matched positions and `job-decisions` when `KAFKA_DECISIONS_TOPIC` is set) and the apps in `web/` and `mobile/`; see [FRONTEND.md](FRONTEND.md). The Vite dashboard and API deploy as separate public services. The current Kafka API runs as a single process on Render with in-memory projections; durable storage remains future work. See [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
 
-## Active topic inventory (six logical streams)
+## Active topic inventory (seven streams including decisions below)
 
 | Exact topic | Used now? | Writer | Reader | Event type / Kafka key | Purpose and UI relevance |
 | --- | --- | --- | --- | --- | --- |
-| `batch-ao_-positions` | **Yes** | IDE simulator or manual Publish Message | Normalizer (`normalize`) | `position` / `asset_id` | Raw GPS/telematics input. Publish test positions here. Not processed RQI and not the preferred dashboard source. |
+| `batch-ao_-positions` | **Yes** | Hosted simulator, IDE publisher or manual Publish Message | Normalizer (`normalize`) | `position` / `asset_id` | Raw GPS/telematics input. Publish test positions here. Not processed RQI and not the preferred dashboard source. |
 | `batch-ao_-positions-normalized` | **Yes** | Current normalizer | `road-qi-matcher` | `position` with normalized schema / `asset_id` | Validated positions, speed_mps, source provenance; retained recovery input for matching. Optional fallback vehicle view; no segment match or score. |
 | `batch-ao_-positions-matched-scoring` | **Yes** | `road-qi-matcher` | `road-qi-passes`; optional dashboard BFF | `matched_position` / `asset_id` | Current matched/unmatched vehicle stream. **Use for vehicle map markers**, speed and road assignment. Retained recovery input for pass builder. |
 | `batch-ao_-road-evidence-v2` | **Yes** | `road-qi-passes` AND evidence-enabled simulator | `road-qi-scorer`; optional diagnostic BFF | MIXED: `pass_observation` / `segment_id`, `segment_traffic` / `segment_id`, `sim_control` / `sim_run_id` | Pass-level observations plus explicit traffic and copied clocks. **Filter by event_type**. Recovery input for scorer; not a per-message final road score. |
@@ -27,13 +28,13 @@ The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/stre
 
 Important: normalized events still have `event_type=position`, **not** `normalized_position`; that name identifies the validation schema. Event type and Kafka topic are different concepts.
 
-## Phase 2 topic: delivery decisions (`job-decisions` exists; jobs are hardcoded, no jobs topic)
+## Phase 2 topic: delivery decisions (`job-decisions` exists; jobs are bundled, no jobs topic)
 
-| Topic (suggested) | Writer | Reader | Event type / key | Purpose |
+| Exact topic | Writer | Reader | Event type / key | Purpose |
 | --- | --- | --- | --- | --- |
-| `batch-ao_-job-decisions` | `road-qi-decisions` | BFF (`KAFKA_DECISIONS_TOPIC`) | `route_costs` and `alert` / job_id | Ranked routes with unit-labelled values, SLA status, delivery alerts |
+| `batch-ao_-job-decisions` | `road-qi-decisions` | BFF and hosted source (`KAFKA_DECISIONS_TOPIC`, separate consumer labels) | `route_costs` and `alert` / job_id | Ranked routes with unit-labelled values, SLA status, delivery alerts |
 
-The `decide` stage reads `matched-scoring` and `rqi-segments` and takes its three synthetic jobs from `config/jobs.dev.json`, so no jobs topic exists. The BFF reads only `job-decisions` for Phase 2. Projection key `(sim_run_id, job_id)` with the greatest `revision` (revisions derive from the scenario clock, never compare across runs); alerts upsert by `payload.alert_id` and only `status=open` is shown. A `route_costs` whose `payload.job.status` is `completed` is the final outcome: no routes, SLA status says on time or late. Schemas: `schemas/delivery_job.json`, `schemas/route_costs.json`, `schemas/alert.json`; samples in `fixtures/valid`. Deployment and behaviour: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
+The `decide` stage reads `matched-scoring` and `rqi-segments` and takes its four synthetic jobs from `config/jobs.four-trucks.dev.json`, so no jobs topic exists. The BFF reads `job-decisions` for delivery views. The hosted simulator also consumes it with a dedicated consumer label to select the fourth truck’s detour. Projection key `(sim_run_id, job_id)` with the greatest `revision` (revisions derive from the scenario clock, never compare across runs); alerts upsert by `payload.alert_id` and only `status=open` is shown. A `route_costs` whose `payload.job.status` is `completed` is the final outcome: no routes, SLA status says on time or late. Schemas: `schemas/delivery_job.json`, `schemas/route_costs.json`, `schemas/alert.json`; samples in `fixtures/valid`. Deployment and behaviour: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
 
 ## Topics not used by the current pipeline
 
@@ -48,7 +49,7 @@ These names occurred during testing. No current worker binding below points to t
 
 Unused is a pipeline status, **not a deletion instruction**. Check all team consumers/retention decisions before deleting. No raw/control `v2` topic is required. Literal `batch-ao-road-evidence-v2` (without underscore) was typed once in conversation but does not match the configured assigned prefix; use the exact configured `batch-ao_-road-evidence-v2` above.
 
-Latest screenshot listed seven topics before evidence-v2 was created; adding that topic implies eight if none were removed/added afterward: six active plus matched-v2 and old road-evidence. The two older historical names may or may not still exist. Treat ten as the user-reported planning ceiling and count actual topics before adding any. No new topic is needed for the frontend itself; Phase 2 adds only `job-decisions`, which makes nine topics. Consumer groups are not topics. The saved rules separately confirm at most ten connectors.
+Latest screenshot listed seven topics before evidence-v2 was created; adding that topic implies eight if none were removed/added afterward: six active plus matched-v2 and old road-evidence. The two older historical names may or may not still exist. Treat ten as the user-reported planning ceiling and count actual topics before adding any. No new topic is needed for the frontend itself; The seventh active name is `job-decisions`; with the two unused names the earlier inventory totals nine. The rerouting upgrade reuses these topics. Consumer groups are not topics. The saved rules separately confirm at most ten connectors.
 
 ## Current worker and publisher bindings
 
@@ -64,6 +65,8 @@ Topic cells in this compact table omit the common **`batch-ao_-`** prefix only; 
 IDE publisher settings: `KAFKA_INPUT_TOPIC=batch-ao_-positions`, `KAFKA_CONTROL_TOPIC=batch-ao_-sim-control`, **`KAFKA_EVIDENCE_TOPIC=batch-ao_-road-evidence-v2`**. The last variable enables explicit traffic evidence and clock copies; it belongs in the publisher terminal and is not a worker environment declaration. Without traffic, the scorer correctly remains unknown for that run.
 
 Changing environment **declarations** in Condense requires application draft -> start IDE -> add/import fields -> save -> publish new version; only then are fields available at deployment. Guided scoring version is 0.0.7, but exact source SHA for each live image is not independently established. Existing declaration filenames still include `road-qi-rqi-variables.json`; that template is for the worker now named **road-qi-scorer**.
+
+Hosted source `road-qi-simulator` uses `ROAD_QI_STAGE=simulate`, writes the raw/control/evidence streams and reads job-decisions with consumer label `batch-ao_-simulator-v1`. KAFKA_DECISIONS_TOPIC is therefore used by both the backend and source, with independent consumers. Full source declaration and speedup settings are in [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).
 
 ## Exact JSON fields for UI implementation
 
@@ -93,7 +96,7 @@ Upsert projection key: **`(sim_run_id, segment_id, direction_id)`**, with greate
 
 Age using the selected run's scenario clock during an accelerated demo; show wall-clock operational age separately. The frontend/BFF must honor expires_at even with no new scores, but must not compare scenario timestamps blindly to a different clock. For a real-time source use current UTC. After expiry display current class unknown/stale and RQI unavailable while optionally retaining last-observed history. Do not recompute scoring outside Condense. There is no server-side RQI heartbeat while source is paused; explicit source controls drive reevaluation.
 
-The live scorer logs now confirm HW_SLOW **poor**, HW_RECOVERY **good**, HW_APPROACH **unknown**. The final numeric live JSON has not yet been supplied. `fixtures/valid/rqi_segment.json` is a **locally generated example**, not a fetched live record. A score of zero represents maximum proposed speed penalty, not a measured physical road roughness index.
+The live scorer logs now confirm HW_SLOW **poor**, HW_RECOVERY **good**, HW_APPROACH **unknown**. The user supplied the full live HW_SLOW revision 17 JSON with poor/RQI 0, three vehicles and heuristic confidence about 0.163. `fixtures/valid/rqi_segment.json` is a **locally generated example**, not a fetched live record. A score of zero represents maximum proposed speed penalty, not a measured physical road roughness index.
 
 ### Vehicle markers: positions-matched-scoring
 
@@ -152,6 +155,7 @@ For manual Broker -> Messaging -> Batch fetch use a separate prefix-valid group 
 | positions | Actual count not independently rechecked | Last reported default 30 minutes; publisher delivery/retries do not make this an archive |
 | positions-normalized | 2 from matcher logs | User reports 1 day; required retained matching history |
 | positions-matched-scoring | 2 from pass logs | Last broad report was 30 minutes; 1 day requested, not confirmed afterward |
+| job-decisions | 1 from the decision-stage setup | Verify effective retention for live views and feedback |
 | road-evidence-v2 | **1** from pass/scorer logs | New topic retention not independently confirmed; do not assume old topic's organizer override transferred. 1 day requested/required for demo recovery window |
 | rqi-segments | 2 from scorer logs | Last reported default 30 minutes; 1 day recommended for UI history/rebuild |
 | sim-control | Actual count not independently rechecked | Last reported default 30 minutes |
@@ -162,4 +166,10 @@ Short-lived operation is currently proven, not retention-independent recovery. P
 
 User logs establish a live finite 1,108-position normalization/matching run, matching restart replay of 1,110 inputs without republishing, nine additional pass observations on the scoring run, and live HW_SLOW poor/HW_RECOVERY good/approach unknown outputs. RQI role also reconstructed its first nine evidence records with zero republished output. Latest pass total=18 includes nine earlier observations; scorer received=25/published=51 after that replay reflects updates/clock reevaluations, not 51 independent road assessments.
 
-Still open: fetched latest RQI payload confirmation, frontend/BFF implementation, long-running load/rebalance/crash proof, production checkpoints/outbox, full confounders/timeouts/watermarks/late revisions, stretches, hazards and route decisions. Keep UI labels explicit: synthetic scenario, proposed speed-only scoring, heuristic confidence, and unknown/stale evidence.
+User fetched the full HW_SLOW revision 17 payload with poor/RQI 0, three supporting vehicles and confidence about 0.163. Original delivery decisions are live, and Render Kafka ingestion is independently checked. The recommendation-driven fourth-truck diversion passed offline end-to-end tests and awaits live rollout. Still open are long-running load/rebalance/crash proof, production checkpoints/outbox, full confounders/timeouts/watermarks/late revisions, stretches, hazards and health inference. Keep UI labels explicit: synthetic scenario, proposed speed-only scoring, heuristic confidence, and unknown/stale evidence.
+
+## Route-change demonstration
+
+The hosted source reads job-decisions using KAFKA_DECISIONS_TOPIC and its dedicated KAFKA_CONSUMER_GROUP. It accepts a fresh same-run JOB_9924 recommendation for R_B before emitting detour GPS. Vehicle markers continue to come from positions-matched-scoring. Look for DETOUR_1/2/3 in payload.segment_id for TRUCK_004. The decision worker then updates payload.job.planned_route_id to R_B and records movement-confirmed adoption in payload.reason_summary. Completed snapshots have empty route lists and the final delivery outcome.
+
+Matching/scoring use the connected config/reference-segments.rerouting.dev.json; the BFF already renders equivalent detour geometry from route-network.dev.json. Do not colour the detour good without sufficient evidence. No additional Kafka topic or browser Kafka connection is required. Use the live frontend view and the new run; ?demo=1 returns separate API fixtures.

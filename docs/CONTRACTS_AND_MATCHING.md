@@ -2,7 +2,7 @@
 
 ## Implemented slice
 
-This increment covers position input, normalized position, directed reference geometry, matched/unmatched position output, segment traffic input and simulator clock/control contracts. JSON Schema Draft 2020-12 files live in `schemas/`, with examples in `fixtures/valid` and rejection examples in `fixtures/invalid`. Full health, pass observations, RQI, hazards, routes and jobs remain future contracts, not silently accepted payloads.
+This increment covers position input, normalized position, directed reference geometry, matched/unmatched position output, segment traffic input and simulator clock/control contracts. JSON Schema Draft 2020-12 files live in `schemas/`, with examples in `fixtures/valid` and rejection examples in `fixtures/invalid`. Pass observations, RQI, delivery jobs, route costs and alerts are also implemented schemas. Health and hazard inference remain future integrations. Matching/scoring workers now load config/reference-segments.rerouting.dev.json, which connects the original corridor to DETOUR_1/2/3 for the fourth-truck feedback demonstration.
 
 `core.contracts.validate` enforces schemas, real UTC date-times, finite numbers, matching timestamp/event_time, speed-unit consistency and reference/traffic invariants. Unknown fields are rejected to catch drift and prevent road truth leaking into inference inputs. Optional GPS evidence and heading may be absent/null; explicitly invalid numbers are rejected. Use this validator as well as an external schema validator: JSON Schema cannot compare fields or express stateful clock monotonicity. `ClockGuard` checks sequence and scenario time per run; rewinding requires a new run ID. The new publisher emits validated controls on a separate topic; ClockGuard is still not integrated into a downstream watermark/finalization processor.
 
@@ -43,3 +43,7 @@ Choose a new output directory for each generation. No Kafka credentials are used
 The Docker entrypoint now selects the normalization or matching role through ROAD_QI_STAGE, defaulting to normalize. Schemas are included in package and Docker context, and jsonschema/pyproj are pinned alongside the existing Kafka client. These code/dependency changes need a new Condense build/publication before runtime validation behavior changes; do not assume the already-published 0.0.2 image includes them. Directed matching now also has a locally transport-tested retained-input replay adapter, with an explicit fixed-partition-layout/history-preservation contract. Both partitions have been assigned and one match stored live; restart/reconstruction behavior remains to verify; see STREAMING_RUNBOOK.md.
 
 Primary implementation references: https://pyproj4.github.io/pyproj/stable/api/transformer.html and https://python-jsonschema.readthedocs.io/en/stable/validate/ .
+
+## Latest verification
+
+All 132 tests passed at rerouting baseline afd69ae, including a complete offline feedback chain from raw positions through matching, pass aggregation, road scores, recommendations and actual detour movement. The original three-truck fixture remains available for historical regression. Geometry changes alter matcher/scorer recovery fingerprints; retain the required history and verify new assignments on rollout. See [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).

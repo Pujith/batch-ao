@@ -1,10 +1,10 @@
 # Frontend, API and package structure
 
-Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). That walkthrough assumes Phase 2 and Phase 3 are deployed at the project owner's request; the status tables below retain their last verified implementation and deployment evidence.
+Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). Original Phase 2 decisions are live. The new fourth-truck feedback rollout is covered in SIMULATOR_RUNBOOK.md; Phase 3 telemetry inference remains unavailable in Kafka mode.
 
 Updated 29 November 2026 (IST). Covers `web/` (fleet manager dashboard), `mobile/` (driver PWA), `shared/` (code and design tokens used by both) and `api/` (the BFF). Deployment steps are in [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md). The data feeds and exact JSON paths are in [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md); the visual rules are in [../DESIGN.md](../DESIGN.md).
 
-## What exists (Phases 1 to 3; only Phase 1 has real data)
+## What exists (Phases 1 and 2 have live processed data)
 
 | Surface | Folder | Users | Implemented use cases |
 | --- | --- | --- | --- |
@@ -12,14 +12,14 @@ Updated 29 November 2026 (IST). Covers `web/` (fleet manager dashboard), `mobile
 | Driver app (PWA, read only) | `mobile/` | Driver | Phase 1: bad-road-ahead and on-a-bad-road cards, road-ahead strip, offline banner, vehicle picker. Phase 2: delivery card, recommended route with ETA, delay warning. Phase 3: vehicle warning, idle reminder |
 | Backend for frontend (BFF) | `api/` | Both apps | REST snapshots and one Server-Sent Events stream; mock, Kafka and file-replay data sources |
 
-**Data reality.** Phase 1 (RQI, matched positions, truth view, BFF health) runs on real pipeline output. **Phase 2 (routes, deliveries, delivery alerts) is real once the `decide` stage is deployed** ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)): set `KAFKA_DECISIONS_TOPIC` and the BFF serves its route costs, SLA status and alerts; without it, Kafka mode answers `available: false` and the apps say "stage not deployed". Phase 3 (health, maintenance, idle) has no pipeline stage yet, so the BFF serves it from **invented fixtures in mock mode only** (`api/ops.py`, labelled mock) and answers `available: false` in Kafka mode. The hazard stage does not exist either; the unified alert feed holds delivery alerts only in Kafka mode. When a real stage appears it replaces the matching function in `api/ops.py` and the UI stays as is. There is no login or authorization, no dark mode, no web push and no map tiles by decision. Hazard and alert stages do not exist in the pipeline, so the apps show them as "not deployed" rather than as zero.
+**Data reality.** Phase 1 (RQI, matched positions, truth view, BFF health) runs on real pipeline output. **Phase 2 (routes, deliveries, delivery alerts) has live decision-worker and Render ingestion evidence** ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)): set `KAFKA_DECISIONS_TOPIC` and the BFF serves its route costs, SLA status and alerts; without it, Kafka mode answers `available: false` and the apps say "stage not deployed". Phase 3 (health, maintenance, idle) has no pipeline stage yet, so the BFF serves it from **invented fixtures in mock/demo mode only** (`api/ops.py`, labelled mock) and answers `available: false` in Kafka mode. The hazard stage does not exist either; the unified alert feed holds delivery alerts only in Kafka mode. When a real stage appears it replaces the matching function in `api/ops.py` and the UI stays as is. There is no login or authorization, no dark mode, no web push and no map tiles by decision. Delivery alerts are live; hazard detection remains unavailable in Kafka mode.
 
 ### Status by phase
 
 | Phase | UI built | Real data | Remaining |
 | --- | --- | --- | --- |
 | 1 | Yes, both apps | Yes, verified live once | Hazard stage, PWA offline test |
-| 2 | Yes, both apps | After the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set | Deploy that stage (one Transform; the topic exists; [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
+| 2 | Yes, both apps | Original route/SLA/alert output verified live | Deploy and rehearse movement-confirmed fourth-truck rerouting ([SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md)) |
 | 3 | Yes, both apps | Mock only (truth and BFF health are real) | Health, maintenance and idle pipeline stages |
 
 ## Repository layout
@@ -36,7 +36,7 @@ DESIGN.md   locked design system (read before changing any UI)
 
 `web/` and `mobile/` import shared files through two aliases defined in each `vite.config.ts` and `tsconfig.app.json`: `@shared` points to `../shared/src` and `@design` to `../shared/design`. Both apps therefore need the whole repository checked out at build time, not only their own folder. React is not imported from `shared/`, by design, so each app resolves its own copy.
 
-The Condense worker image is unrelated: the root `Dockerfile` and its allow-list `.dockerignore` copy only `requirements.txt`, `schemas`, `config`, `core` and `adapters`, so none of the folders above enter that build. Keep it that way.
+The Condense worker image is unrelated: the root `Dockerfile` and its allow-list `.dockerignore` copy only `requirements.txt`, `schemas`, `config`, `core`, `adapters` and `sim`, so none of the folders above enter that build. Keep it that way.
 
 ## Packages and versions
 
@@ -97,10 +97,10 @@ All responses carry `meta` with `source` (`mock`, `kafka` or `replay`), `run_id`
 | `GET /healthz` | Liveness; reports `source` and `kafka_connected` |
 | `GET /api/meta`, `/api/runs` | Source and run metadata |
 | `GET /api/segments`, `/api/segments/{id}` | Directed road geometry joined with the latest RQI record |
-| `GET /api/hazards`, `/api/alerts` | Empty lists in Kafka mode until a hazard or alert stage exists |
+| `GET /api/hazards`, `/api/alerts` | Hazards unavailable in Kafka mode; delivery alerts project the decisions topic |
 | `GET /api/vehicles`, `/api/metrics` | Live vehicles and summary figures (`null` means unavailable) |
-| `GET /api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/routes` | Phase 2: delivery jobs with SLA status and costed routes (real in Kafka mode when `KAFKA_DECISIONS_TOPIC` is set; mock otherwise) |
-| `GET /api/vehicles/{id}/health`, `/api/vehicles/{id}/wear`, `/api/maintenance`, `/api/idle` | Phase 3: health, wear per km by road class, maintenance status, idle report (mock only) |
+| `GET /api/jobs`, `/api/jobs/{id}`, `/api/jobs/{id}/routes` | Phase 2: delivery jobs with SLA status and costed routes (real in Kafka mode when `KAFKA_DECISIONS_TOPIC` is set; unavailable when the topic is absent; fixtures in explicit demo/mock mode) |
+| `GET /api/vehicles/{id}/health`, `/api/vehicles/{id}/wear`, `/api/maintenance`, `/api/idle` | Phase 3: health, wear per km by road class, maintenance status, idle report (fixtures in mock/demo mode) |
 | `GET /api/ground-truth`, `/api/pipeline-health` | Demo truth versus detected (both modes; truth read from `sim/scenarios/highway.json`) and BFF/pipeline health |
 | `GET /api/driver/me`, `/api/driver/alerts`, `/api/driver/job`, `/api/driver/vehicle` (query `vehicle=ID`) | Driver view: own vehicle and route legs, delivery, health and idle |
 | `GET /api/stream[?vehicle=ID]` | SSE `snapshot` event every 2 s with vehicles and alerts |
@@ -117,4 +117,12 @@ Environment of the BFF (values are never stored in the repository): `BFF_SOURCE`
 
 ## Verification that exists
 
-Python tests cover the Kafka source (`tests/test_bff_kafka.py`: projection, expiry to stale, drops, bounded replay, reconnect, missing-setting messages) and the HTTP API end to end (`tests/test_bff_api.py` for Phase 1 from real pipeline output, `tests/test_bff_mock_api.py` for Phase 2 and 3 in mock mode and the "not deployed" answers in Kafka mode). The two API test files need FastAPI and are skipped without it; the command is in each file. The frontends have no automated tests yet; they were checked in a browser against the mock BFF, a file replay of real pipeline output and the live Kafka topics, and `tsc -b` plus `vite build` pass. A live end-to-end run was done once: a fresh simulator run went through the deployed Condense workers to the BFF and both apps. Not verified: a hosted deployment, the render pass of the Hallmark lint (needs puppeteer-core and Chrome), the offline PWA state and service worker, and the BFF container image.
+Python tests cover the Kafka source (`tests/test_bff_kafka.py`: projection, expiry to stale, drops, bounded replay, reconnect, missing-setting messages) and the HTTP API end to end (`tests/test_bff_api.py` for Phase 1 from real pipeline output, `tests/test_bff_mock_api.py` for Phase 2 and 3 in mock mode and the "not deployed" answers in Kafka mode). The two API test files need FastAPI and are skipped without it; the command is in each file. The frontends have no automated tests yet; they were checked in a browser against the mock BFF, a file replay of real pipeline output and the live Kafka topics, and `tsc -b` plus `vite build` pass. A live end-to-end run was done once: a fresh simulator run went through the deployed Condense workers to the BFF and both apps. Hosted frontend availability is user-reported and Render Kafka ingestion was checked. Remaining verification includes the latest rerouting browser walkthrough, the render pass of the Hallmark lint (needs puppeteer-core and Chrome), the offline PWA state and service worker, and the BFF container image.
+
+## Hosted and live demonstration
+
+The dashboard/PWA are hosted on Vercel and the continuous Kafka/FastAPI process on Render. shared/src/api.ts defaults to the deployed Render origin and accepts VITE_API_BASE as a build-time override. BFF_CORS_ORIGINS must allow each exact deployed origin. The backend keeps in-memory projections and rebuilds after restart.
+
+The landing page, first-visit tours and Try demo toggle are implemented. ?demo=1 requests built-in synthetic fixtures per API request, including when BFF_SOURCE=kafka; Exit demo restores the Kafka view. Use that live view to watch TRUCK_004 divert after a same-run route recommendation. Select JOB_9924 and show planned route R_B and reason_summary after movement confirms adoption. Matched GPS events drive the vehicle pin. The fourth truck starts after three probe vehicles establish evidence, rather than all four departing together.
+
+The latest source/matching/decision rerouting baseline is afd69ae, with 132 tests passed locally. Live publication and the new hosted browser walkthrough remain pending. See [STATUS.md](STATUS.md) and [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).

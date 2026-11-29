@@ -1,5 +1,11 @@
 # AI assistance disclosure
 
+## 29 November 2026 — documentation and AI-context reconciliation
+
+- OpenAI ChatGPT/Codex refreshed README, team handoff, status/open items, Condense mapping/budget, technology baseline, topic/frontend guidance, deployment handoff, decision/scoring/streaming/matching guides and simulator import notes. Added docs/AI_CONTEXT.md as the repository entrypoint for future assistants and updated the workspace living context.
+- Reconciled six intended deployments, seven active topic names, live delivery/Render evidence, built-in frontend fixtures versus Kafka mode, and the tested recommendation-driven fourth-truck flow. Recorded the exact source feedback variables and rollout order. Preserved historical observations and the accepted specification while correcting superseded operational claims.
+- Validation used relative Markdown-link checks, required-variable/role/topic consistency checks and git diff --check. The application test baseline remains 132 passing tests from afd69ae. No application behavior, broker settings, hosting purchases or deployment actions were changed in this documentation task.
+
 ## 29 November 2026 — recommendation-driven fourth-truck diversion
 
 - OpenAI ChatGPT/Codex connected the hosted simulator to processed job recommendations using an independent reader, added detour GPS movement and matching reference geometry, and updated delivery tracking to adopt the alternative confirmed by movement. The fourth truck departs after the first three probes. Updated source declaration JSON and runbooks with rollout order and feedback variables.

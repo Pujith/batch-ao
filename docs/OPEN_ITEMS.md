@@ -1,20 +1,29 @@
-# Platform integration gates — updated 29 November 2026 (IST)
+# Open items and deployment gates
 
-**Phase 2 decision stage gates (new):** (1) the `job-decisions` topic exists (nine topics now, one below the user-reported ceiling; no further topic is needed); (2) publish the image and deploy `road-qi-decisions` with the new variable template (no change to the other workers or the publisher); (3) set `KAFKA_DECISIONS_TOPIC` on the BFF; (4) confirm live output (never run against the broker so far). Steps and limits: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
+Updated 29 November 2026 (IST). Implementation baseline `afd69ae`. [STATUS.md](STATUS.md) records completed evidence.
 
-**Frontend deployment gates (new):** (1) deploy the standalone Vite dashboard from Root Directory `web`; (2) point it at the separate public API and verify cross-origin REST/SSE and CORS; (3) for Kafka mode, run the reader/API on an always-on HTTPS host and prove broker reachability/TLS; (4) confirm topic retention and publish a fresh run for the live demo; (5) test the PWA offline state and the untested `api/Dockerfile`. Details: [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
+## Immediate demo work
 
-**Current status supersedes older gates below:** all four workers now run and supplied logs confirm live HW_SLOW poor/HW_RECOVERY good/approach unknown, nine new passes and RQI role replay of nine records without republishing. Current evidence input is road-evidence-v2. Next is latest JSON inspection and frontend/BFF; use [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). The earlier live-scoring deployment gate below is historical.
+1. Import the updated source declarations, including `KAFKA_DECISIONS_TOPIC`, `KAFKA_CONSUMER_GROUP` and optional `ROAD_QI_SIM_SPEEDUP`. Preserve declarations for the other roles in shared drafts. Publish a new image from main.
+2. Roll out matcher, passes, scorer and decisions first, then simulator. Check replay/assignment and source confirmation logs. The extended matching reference changes configuration fingerprints. Required retained history must still exist.
+3. Verify `sim_route_accepted ... asset=TRUCK_004 route=R_B`, matched DETOUR_1/2/3 observations, JOB_9924 planned route R_B, and final delivery status in the same run. Latest rerouting has offline proof and awaits live proof.
+4. Rehearse the Vercel frontend against Render in live mode using **Exit demo**. Confirm REST/SSE, CORS, new-run selection and route-change text. Built-in `?demo=1` fixtures bypass the Kafka feed.
+5. Record the demo and retain its source run ID and fetched output. Confirm all required submission artefacts and AI/reuse disclosures.
 
-**Scoring update:** deploy the new passes/rqi roles per [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md), verify fresh retained matched/evidence topics, run publisher with KAFKA_EVIDENCE_TOPIC, and inspect RQI revisions. Finite live normalization/matching and basic matcher restart reconstruction are now verified; previous open references to those gates are historical. Scoring live recovery, full pass/RQI spec and dashboard remain open.
+## Infrastructure and recovery
 
-User logs and a fetched matched Kafka record confirm one live synthetic raw -> normalized -> matched flow. Continuous publisher operation and live recovery remain gates. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md). See [STATUS.md](STATUS.md) and [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).
+- Render Kafka connectivity and fresh processed output were independently checked. Verify restart reconstruction, free-service wakeup and actual memory use. The one-process in-memory projection has no durable database.
+- Inventory actual deployment/image versions, topic counts and effective retention. Six intended deployments and seven active topic names fit the stated limits only if other workspace components leave sufficient capacity.
+- Normalized one-day retention is user-reported. Other topics' current overrides remain unverified. Offset-zero matching/scoring recovery cannot reconstruct expired records.
+- Validate Docker builds in the deployment environment. Local tests used Python 3.14; root images use Python 3.12. Keep secrets in host/deployment settings.
+- Test the PWA service worker and offline experience on its deployed HTTPS origin.
 
-1. Preserve working normalize/match deployments. Verify exact deployed source/image versions, role settings and bindings before future rebuilds; matcher output on matched-v2 is confirmed, full environment inventory is not.
-2. Verify four topics with verified fixed partition counts, allowed prefixed consumer groups (including the matcher's config-fingerprint suffix) and metadata/read/write/commit access. Keep normalized input uncompacted and fully retained from offset zero. Original 30-minute retention caused a missing-history blocker; seven days was advised for the bounded demo, but saved replacement-topic settings need verification. Extending retention cannot restore old records. No application code provisions topics.
-3. Start finite publisher test from the Condense development terminal; check raw -> normalized -> matched outputs and clock records. Then verify continuous/accelerated modes and stop behavior on the actual broker. Editor/deployed runtime environment inheritance is not assumed.
-4. Prove assignment/restart reconstruction and at-least-once output identity on Condense. Local tests cover delivery/commit crashes, but do not prove broker recovery. Never truncate history/reset offsets to bypass a matching failure.
-5. Resolve durable production state/checkpoints/outbox and bounded dedupe before expanding beyond the 100,000-record-per-partition prototype. Ordered input is required; late corrections and watermark/reordering are not yet integrated. Clock ended is not a downstream flush barrier.
-6. Confirm resource utilization, connector/topic budget, supported native wheels/runtime and later BFF access. Local tests use Python 3.14; the deployment image is Python 3.12. Docker socket access is denied locally, so no container build/live test was performed here.
+## Later product and engineering work
 
-No processing has moved outside Condense to bypass the architecture. The publisher generates source data; normalization/matching are intended to execute as Condense workers. Core pass/slowdown/RQI/route/alert stages remain to implement under the accepted scope.
+- Real Indian-road pilots and measured maintenance, ETA and driver-comfort outcomes.
+- Real traffic, GPS quality, gradient, vibration, tyre and vehicle-health evidence; distinguish road slowdown from other causes.
+- Hazard, health, maintenance and idle inference stages. Their current UI fixtures do not demonstrate deployed telemetry processing.
+- Durable processor checkpoints/outbox and BFF projections, full event-time watermarks/revisions, source restart semantics and sustained load/rebalance/crash proofs.
+- General navigation, dispatch input, stop reordering and broader route acceptance beyond the bounded synthetic candidate network.
+
+The accepted specification records intended scope. Completed live milestones include normalization/matching, pass/RQI scoring, original delivery decisions and Render Kafka ingestion. The fourth-truck deployment remains the immediate gate. See [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).

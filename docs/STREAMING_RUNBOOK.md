@@ -1,5 +1,7 @@
 # Continuous simulation and Kafka matching
 
+Current operation is documented in [TEAM_HANDOFF.md](TEAM_HANDOFF.md), [STATUS.md](STATUS.md) and [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md). The hosted source now supports four-truck recommendation feedback, matcher/scorers load the extended detour reference, delivery decisions have live evidence, and the backend runs on Render. The earlier deployment increments and recovery incidents below remain dated operational history. For the new rollout update matcher, passes, scorer and decisions before starting the source.
+
 Updated 29 November 2026 (IST). A finite 1,108-position normalization/matching run and matcher restart replay without republishing are verified from supplied logs. Later pass/RQI outputs are live-confirmed too. Current frontend/topic reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Continuous/load/crash cases beyond the verified finite run remain open. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md) for role explanations and evidence.
 
 ## Deployments and topics

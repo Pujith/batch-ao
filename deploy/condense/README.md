@@ -1,5 +1,7 @@
 # road-qi environment variable import
 
+Current roles include normalize, match, passes, rqi, decide and simulate. The independent source uses [road-qi-simulator-variables.json](road-qi-simulator-variables.json), including a decisions topic, its own reader group and optional speedup. Import/add declarations before publishing; preserve other role fields in shared application drafts. See [the simulator guide](../../docs/SIMULATOR_RUNBOOK.md) for the fourth-truck rollout order. All source descriptions are under 45 characters and the password stays blank for private entry.
+
 `road-qi-variables.json` follows the sample JSON downloaded from Condense Applications > Add Variables > Import from JSON on 29 November 2026 (IST). It declares fields, not working Kafka credentials. All defaults are intentionally empty.
 
 1. Open the road-qi application editor and choose Add Variables, then Upload JSON.

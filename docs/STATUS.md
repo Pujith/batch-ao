@@ -1,49 +1,34 @@
-# Delivery status — 29 November 2026 (IST)
+# Road QI delivery status
 
-Current topic/frontend reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Team starting point: [TEAM_HANDOFF.md](TEAM_HANDOFF.md).
+Updated 29 November 2026 (IST). Current implementation baseline is `afd69ae`. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md); AI assistants should also read [AI_CONTEXT.md](AI_CONTEXT.md).
 
-## Latest: frontend and Phase 2 (29 November 2026)
+## Implementation and verification
 
-| Area | State |
-| --- | --- |
-| Web dashboard and driver PWA (Phases 1 to 3 UI) | Built, typecheck and build pass, checked in a browser against mock data, a file replay of real output and the live topics. Separate web/API deployments are user-reported; PWA offline mode and service worker remain untested |
-| BFF (`api/`) | Mock, Kafka and replay sources; reads live RQI and matched positions read-only; verified against the live broker once |
-| Phase 1 data | Real end to end (observed run `e2e-phase1`). Hazard stage missing |
-| Phase 2 stage (`decide`) | Code, contracts, hardcoded jobs, BFF support, 120 tests passing. **Not deployed**; `job-decisions` topic exists, one Condense Transform pending: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
-| Phase 3 data | Mock only (no health or idle stage); truth versus detected and BFF health are real |
-| Frontend deployment | Combined root-level Vercel deployment for web + mock BFF; Kafka reader remains a separate architecture; gates in [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) |
+| Area | Current evidence | Remaining verification |
+| --- | --- | --- |
+| Normalize, match, passes, score | Live worker logs and fetched Kafka records confirm processing and basic replay | Long-running recovery, retention and load |
+| Delivery decisions | Live `route_costs` and `alert` records supplied by user; Render consumes them | New image rollout for route adoption |
+| Hosted simulator | `simulate` role and populated JSON implemented; backend currently receives fresh `road-demo` records | Exact source image/version and restart behavior |
+| Fourth-truck diversion | Full offline chain confirms recommendation R_B, detour GPS/matches, route adoption and completed delivery | Publish and deploy latest matching/scoring/decision/source images; capture live proof |
+| Render FastAPI | Independently fetched `/healthz` reports Kafka connected; `/api/meta` reports data and fresh messages | Hosted browser/CORS/SSE and restart rehearsal |
+| Vercel web/mobile | Hosted frontend user-reported; standalone Vite apps and first-visit tours implemented | Full new rerouting walkthrough in hosted browser; PWA offline behavior |
+| Health, maintenance, idle and hazards | UI and built-in demo fixtures exist; Kafka capabilities for health/idle/hazards are false | Real telemetry contracts and Condense processing |
 
-## Live, user-supplied evidence
+Latest read-only backend observation on 29 November reported run `road-demo-b99f9173c1fd-000002`, message age 0.9 seconds, 2252 matched records, 292 RQI records, 327 route snapshots and 13 alert events applied, with no drops reported. Counts are backend-lifetime totals across retained runs; they do not establish four-truck diversion on the deployed image.
 
-All four roles are deployed/running: normalize, match, passes, rqi. Current bindings are raw positions -> canonical normalized -> matched-scoring -> road-evidence-v2 -> rqi-segments; simulator also writes traffic/clock evidence into evidence-v2 and source lifecycle into sim-control.
+## Verified examples and corrections
 
-| Milestone | Evidence |
-| --- | --- |
-| Finite ingestion/normalization/matching | Publisher 1108 records; uploaded logs 1108 new outputs, 1100 matched/eight unmatched |
-| Matched stored record | Earlier ui-test-005 output fetched in broker UI, preserving provenance and 72 km/h -> 20 m/s |
-| Basic matching restart | Replay target/completion 1110, replayed=1110, published=0 |
-| Pass aggregation | Latest logs: 1108 additional matched inputs -> nine new passes, cumulative 18 |
-| RQI computation | Latest logs: HW_SLOW poor, HW_RECOVERY good, HW_APPROACH unknown |
-| RQI role reconstruction | Nine prior evidence records replayed with zero republished output |
-| Fresh scorer progress | 25 new evidence inputs -> 51 score updates/reevaluations; not 51 independent votes |
+- Original three-truck finite source confirmed 1108 positions; logs confirmed 1100 matches and eight unmatched observations.
+- Matcher rebuilt 1110 retained inputs without republishing. Pass/scorer logs confirmed pass generation and restart reconstruction.
+- User fetched HW_SLOW revision 17 for `scoring-demo-59ae040376b8-000001`, RQI 0 / poor, three independent vehicles and heuristic confidence about 0.163. The zero represents maximum proposed speed penalty.
+- First live delivery run published nine route snapshots and three alert events. Its JOB_9921 400-second delay exposed a clock bug. Fix `f0f51d1` uses the truck's position time for arrival and excludes future road scores from earlier ETA evaluations.
+- Render's missing `web/dist` root error was corrected in `459a671` with optional static mounting and an API landing response.
+- `8eb3346` added the independent simulator role; `cbcf668` added four jobs/trucks; `afd69ae` added decision-driven diversion and detour matching. Commits require explicit Condense image publication and rollout.
 
-Latest numeric RQI payload was read through the BFF (HW_SLOW poor with three vehicles, confidence 0.16, RQI 0 = maximum proposed speed penalty) and displayed in the dashboard; it was not fetched in the broker UI. Scoring outputs are proposed heuristics on synthetic geometry, not real-road accuracy or physical roughness proof. Worker image source SHAs and full runtime env inventory not independently inspected. Guidance version is 0.0.7; new repository commits do not imply automatic deployment.
+## Tests and operating limits
 
-## Implemented locally and committed
+All 132 tests passed locally after integrating teammate changes. The suite covers contracts, core logic, broker doubles, BFF responses and a complete offline feedback-driven rerouting chain. Local Python was 3.14; the root image uses Python 3.12 and Render logs report 3.12.8. Docker build and the latest live rerouting rollout remain unverified.
 
-Eight strict contracts (position, normalized position, reference, matched position, traffic, clock, pass and RQI), deterministic source/publisher, metric directed matching, pass/reference/moving-stop handling, independent-vehicle speed-only RQI, explicit traffic feed and freshness/recovery logic. Optional evidence publisher copies controls and synthetic density upper bounds to evidence. Pass/scorer workers use explicit proposed-dev profile. Latest routing fix supports default two-partition evidence topics by pinning writes to partition zero; current live evidence-v2 has one partition.
+Matching/pass/scoring recovery requires retained offset-zero history, fixed partition layout and a 100000-record input budget per partition. The BFF keeps projections in one process and rebuilds from retained topics. Durable checkpoints, outbox, full watermarks/late corrections and broad production load/crash proof remain future work. Normalized retention is user-reported as one day; other effective topic settings need a current broker check.
 
-57 local tests passed (about eight seconds), including complete S1 behavior, missing/dense/late traffic, independent support/dedupe, stops, expiry, replay suppression, output/commit failure and pinned evidence routing. Local transport tests use broker doubles. Docker daemon is inaccessible locally; user-reported Condense build succeeded after organizer mirror fix. No new application tests are needed for this documentation-only topic/frontend guide.
-
-## Recovery/retention limits
-
-Replay requires complete uncompacted offset-zero history, fixed layout and at most 100000 records per input partition. It does not use durable checkpoints/outbox and is not exactly once. Reported initial 30-minute retention caused history loss; current normalized is reported one day. Matched-scoring/evidence-v2 retention increase was requested but not confirmed in the supplied evidence. Output retention must also suit dashboard rebuild/history needs. Prefix, TLS/CA, role/build-root, raw-envelope and UI line-count troubleshooting is recorded in the runbooks/AI_USAGE.
-
-## Next
-
-1. Deploy the Phase 2 `decide` stage (one Transform; the `job-decisions` topic exists) and set `KAFKA_DECISIONS_TOPIC` on the BFF; prove it live.
-2. Deploy and verify the combined root-level Vercel project; for Kafka mode, choose an always-on reader host and check broker reachability/TLS, then run the handoff checklist.
-3. Verify effective retention, topic/workspace counts (ten-topic ceiling) and bounded demo operation; final integration/demo recording.
-4. Later: hazard stage, health join and idle stages (Phase 3 on real data), full confounders, stop zones/timeouts, revisions/watermarks, durable recovery, stretches.
-
-The accepted build specification remains unchanged; it describes intended scope beyond today's implemented slice.
+Next action is the [simulator rollout](SIMULATOR_RUNBOOK.md#upgrade-and-new-variables), followed by a hosted live walkthrough and recording. Keep synthetic/proposed labels, unknown detour quality and unsupported signals visible.
