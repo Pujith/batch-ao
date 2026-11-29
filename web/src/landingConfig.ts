@@ -25,6 +25,18 @@ export const WEB_DEMO_URL: string = (() => {
 export const MOBILE_APP_URL: string | null =
   clean(env.VITE_MOBILE_APP_URL) ?? (env.DEV ? 'http://localhost:5174/?vehicle=TRUCK_001' : null)
 
+// Direct link to the driver app in demo mode. No link when the driver app is not configured (never a placeholder).
+export const MOBILE_DEMO_URL: string | null = (() => {
+  if (!MOBILE_APP_URL) return null
+  try {
+    const u = new URL(MOBILE_APP_URL)
+    u.searchParams.set('demo', '1')
+    return u.toString()
+  } catch {
+    return null
+  }
+})()
+
 export const GITHUB_URL: string = clean(env.VITE_GITHUB_URL) ?? 'https://github.com/Pujith/batch-ao'
 
 // The landing page shows when the URL has no dashboard state. Existing deep links such as #tab=routes still open the dashboard.
