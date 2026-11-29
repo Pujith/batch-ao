@@ -143,3 +143,5 @@ h1, h2, h3 { text-wrap: balance; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-ink); color: var(--color-sheet); }
 .modal-head h2 { font-size: var(--text-lg); margin: 0; }
 .modal-body { padding: var(--space-md); overflow: auto; display: grid; gap: var(--space-sm); }
+.demo-btn { text-decoration: none; color: var(--color-ink); cursor: pointer; }
+.demo-btn:hover { background: var(--color-paper-3); }

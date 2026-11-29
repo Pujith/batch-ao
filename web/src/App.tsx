@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isDemo } from '@shared/api'
 import { ageLabel, CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
 import type { Alert, Hazard, Segment } from '@shared/types'
 import { DeliveriesPanel, highlightFor, PipelinePanel, RoutesPanel, useJobsForMap, VehiclesPanel } from './panels'
@@ -83,6 +84,30 @@ function WaitingBanner({ ageS, receivedAt }: { ageS: number; receivedAt: number 
     <p className="banner banner-wait" role="status">
       <span>{waitingText(age)}</span>
       <button className="link" onClick={() => setDismissed(true)}>Dismiss</button>
+    </p>
+  )
+}
+
+/** Demo mode is the URL's ?demo=1; switching reloads the page so every view starts clean. */
+function demoUrl(on: boolean): string {
+  const u = new URL(window.location.href)
+  if (on) u.searchParams.set('demo', '1'); else u.searchParams.delete('demo')
+  if (!u.hash) u.hash = '#tab=segments' // an empty hash would show the landing page
+  return u.toString()
+}
+
+function DemoToggle() {
+  return isDemo()
+    ? <a className="chip demo-btn" href={demoUrl(false)}>Exit demo</a>
+    : <a className="chip demo-btn" href={demoUrl(true)} title="See the app with every feature filled in with simulated trucks">Try demo</a>
+}
+
+function DemoBanner() {
+  if (!isDemo()) return null
+  return (
+    <p className="banner banner-wait" role="status">
+      <span><strong>Demo mode.</strong> Simulated trucks, roads, deliveries and alerts, so you can see every feature. This is not your real fleet.</span>
+      <a className="link" href={demoUrl(false)}>Exit demo</a>
     </p>
   )
 }
@@ -305,16 +330,19 @@ export default function App() {
           <span className={`chip chip-stream-${d.stream}`} role="status">{streamText}</span>
           <span className="sub num">Last event {d.streamed ? fmtTime(d.meta?.scenario_now) : 'no data'}</span>
           {d.meta?.source && <SourceChip source={d.meta.source} />}
+          <DemoToggle />
           <DebugButton />
         </div>
       </header>
 
+      <DemoBanner />
+
       {d.stream === 'reconnecting' && (
-        <p className="banner" role="alert">Connection to the live stream dropped. Showing the last known data and retrying.</p>
+        <p className="banner banner-wait" role="status">Live updates paused. Reconnecting now. What you see is the last known data.</p>
       )}
 
       {d.meta?.kafka && !d.meta.kafka.connected && (
-        <p className="banner" role="alert">The API cannot reach Kafka. Showing the last data it holds; nothing new will arrive until it reconnects.</p>
+        <p className="banner" role="alert">Live data is unavailable right now. The numbers below are the last known values and will update when the connection is back.</p>
       )}
       {d.meta?.kafka?.connected && d.meta.kafka.last_message_age_s != null && (
         <WaitingBanner ageS={d.meta.kafka.last_message_age_s} receivedAt={receivedAt} />

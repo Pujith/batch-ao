@@ -14,7 +14,12 @@ const BASE = ((import.meta.env.VITE_API_BASE as string | undefined) || DEFAULT_A
   .trim()
   .replace(/\/$/, '')
 
+/** Demo mode is the page URL's ?demo=1. It asks the API for its built-in synthetic data instead of live data. */
+export const isDemo = (): boolean => new URLSearchParams(window.location.search).get('demo') === '1'
+const withDemo = (path: string): string => (isDemo() ? path + (path.includes('?') ? '&' : '?') + 'demo=1' : path)
+
 async function get<T>(path: string): Promise<T> {
+  path = withDemo(path)
   const res = await fetch(BASE + path, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`${path} ${res.status}`)
   return (await res.json()) as T
@@ -70,7 +75,7 @@ export function openStream(
     if (closed) return
     onState('connecting')
     lastMsg = Date.now()
-    es = new EventSource(BASE + (vehicle ? `/api/stream?vehicle=${encodeURIComponent(vehicle)}` : '/api/stream'))
+    es = new EventSource(BASE + withDemo(vehicle ? `/api/stream?vehicle=${encodeURIComponent(vehicle)}` : '/api/stream'))
     es.addEventListener('snapshot', (e) => {
       retry = 1000
       lastMsg = Date.now()
