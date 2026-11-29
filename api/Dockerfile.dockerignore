@@ -1,0 +1,17 @@
+**
+!requirements.txt
+!api/
+!api/**
+!schemas/
+!schemas/**
+!config/
+!config/**
+!core/
+!core/**
+!adapters/
+!adapters/**
+!sim/
+!sim/scenarios/
+!sim/scenarios/**
+**/__pycache__/
+**/*.pyc
