@@ -6,7 +6,7 @@ import unittest
 from adapters.condense.kafka_config import ConfigurationError
 from api.kafka_source import KafkaReader, MATCHED_TAIL, Store
 from core.scoring import SegmentScorer
-from tests import test_scoring  # module import so its tests are not collected twice
+from tests import test_routing, test_scoring  # module imports so their tests are not collected twice
 
 ENV = {
     'KAFKA_BOOTSTRAP_SERVERS': 'broker.invalid:9092', 'KAFKA_SECURITY_PROTOCOL': 'PLAINTEXT',
@@ -75,7 +75,11 @@ class BffKafkaTests(unittest.TestCase):
 
     def test_segments_join_reference_with_latest_rqi(self):
         segs = {s['segment_id']: s for s in self.store().segments()}
-        self.assertEqual(set(segs), {'HW_APPROACH', 'HW_SLOW', 'HW_RECOVERY'})
+        self.assertEqual(set(segs), {'HW_APPROACH', 'HW_SLOW', 'HW_RECOVERY', 'DETOUR_1', 'DETOUR_2', 'DETOUR_3'})
+        for d in ('DETOUR_1', 'DETOUR_2', 'DETOUR_3'):  # drawn for routes, but nothing has driven them
+            self.assertTrue(segs[d]['route_only'])
+            self.assertEqual((segs[d]['rqi']['class'], segs[d]['rqi']['freshness']), ('unknown', 'unknown'))
+            self.assertIn('Route-only', segs[d]['rqi']['reason'])
         slow = segs['HW_SLOW']['rqi']
         self.assertEqual(slow['class'], 'poor')
         self.assertEqual(slow['freshness'], 'fresh')
@@ -84,6 +88,7 @@ class BffKafkaTests(unittest.TestCase):
         self.assertEqual(segs['HW_APPROACH']['rqi']['class'], 'unknown')
         self.assertIsNone(segs['HW_APPROACH']['rqi']['rqi'])
         self.assertTrue(all(s['polyline'] for s in segs.values()))
+        self.assertFalse(any(segs[k].get('route_only') for k in ('HW_APPROACH', 'HW_SLOW', 'HW_RECOVERY')))
 
     def test_unknown_segment_without_record_is_not_good(self):
         s = Store()
@@ -195,6 +200,87 @@ class BffKafkaTests(unittest.TestCase):
     def test_topics_outside_assigned_prefix_are_rejected(self):
         with self.assertRaises(ConfigurationError):
             KafkaReader(Store(), {**ENV, 'KAFKA_MATCHED_TOPIC': 'other-team.matched'})
+
+
+class BffDecisionTests(unittest.TestCase):
+    """Route and SLA decisions from the Condense decide stage, produced here by the real planner."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.run_all = staticmethod(test_routing.RoutingTests.run_all)
+        test_routing.RoutingTests.setUpClass.__func__(cls)
+
+    def store(self, outputs=None):
+        s = Store()
+        for e in self.rqi + self.matched + (self.out if outputs is None else outputs):
+            s.apply(e)
+        return s
+
+    def test_decisions_are_off_until_events_or_a_topic_exist(self):
+        s = Store()
+        self.assertFalse(s.decisions_enabled())
+        self.assertFalse(s.meta()['capabilities']['jobs'])
+        s2 = self.store()
+        caps = s2.meta()['capabilities']
+        self.assertTrue(all(caps[k] for k in ('routes', 'jobs', 'alerts')))
+        self.assertFalse(any(caps[k] for k in ('hazards', 'health', 'idle')))  # still no such stages
+
+    def test_jobs_view_uses_latest_revision_and_shows_outcomes(self):
+        jobs = {j['job_id']: j for j in self.store().jobs_view()}
+        self.assertEqual(set(jobs), {'JOB_9921', 'JOB_9922', 'JOB_9923'})
+        self.assertTrue(all(j['status'] == 'completed' for j in jobs.values()))  # the run ended: every truck arrived
+        self.assertEqual((jobs['JOB_9921']['sla_status'], jobs['JOB_9922']['sla_status']), ('late', 'on_track'))
+        self.assertGreater(jobs['JOB_9921']['delay_estimate_s'], 0)
+        self.assertEqual(jobs['JOB_9921']['routes'], [])
+        # mid-run snapshot: only events up to the first minute
+        early = [o for o in self.out if o['event_time'] < '2026-11-29T00:00:30.000Z']
+        mid = {j['job_id']: j for j in self.store(early).jobs_view()}
+        self.assertEqual(mid['JOB_9921']['status'], 'active')
+        self.assertEqual(sorted(r['route_id'] for r in mid['JOB_9921']['routes']), ['R_A', 'R_B'])
+        self.assertEqual(mid['JOB_9921']['recommended_route_id'], 'R_A')
+
+    def test_alerts_are_open_only_and_close_on_clear(self):
+        mid = [o for o in self.out if o['event_time'] < '2026-11-29T00:03:00.000Z']
+        open_now = self.store(mid).alerts()
+        self.assertEqual([(a['asset_id'], a['severity'], a['alert_type']) for a in open_now], [('TRUCK_001', 'critical', 'sla_risk')])
+        self.assertEqual(open_now[0]['context']['job_id'], 'JOB_9921')
+        self.assertEqual(self.store().alerts(), [])  # everything arrived, every alert cleared
+
+    def test_older_decision_revisions_and_invalid_events_are_dropped(self):
+        s = self.store()
+        old = deepcopy(next(o for o in self.out if o['event_type'] == 'route_costs' and o['job_id'] == 'JOB_9921'))
+        self.assertFalse(s.apply(old))
+        self.assertEqual(s.dropped['older_route_costs'], 1)
+        bad = deepcopy(old)
+        bad['payload']['recommended_route_id'] = 'R_MISSING'
+        self.assertFalse(s.apply(bad))
+        self.assertEqual(s.dropped['invalid_route_costs'], 1)
+
+    def test_metrics_and_driver_job(self):
+        mid = [o for o in self.out if o['event_time'] < '2026-11-29T00:03:00.000Z']
+        s = self.store(mid)
+        m = s.metrics()
+        self.assertEqual((m['deliveries_at_risk'], m['open_alerts']), (1, 1))
+        self.assertIsNone(m['maintenance_alerts'])
+        self.assertEqual(s.driver_job('TRUCK_001')['job_id'], 'JOB_9921')
+        self.assertIsNone(s.driver_job('NOPE'))
+
+    def test_reader_consumes_the_decisions_topic_from_the_start(self):
+        env = {**ENV, 'KAFKA_DECISIONS_TOPIC': 't_-decisions'}
+        store, holder = Store(), {}
+
+        class Three(FakeConsumer):
+            def list_topics(self, timeout=None):
+                part = type('T', (), {'error': None, 'partitions': {0: object()}})()
+                return type('M', (), {'topics': {env[k]: part for k in ('KAFKA_RQI_TOPIC', 'KAFKA_MATCHED_TOPIC', 'KAFKA_DECISIONS_TOPIC')}})()
+
+        reader = KafkaReader(store, env, consumer_factory=lambda cfg: holder.setdefault(
+            'c', Three(reader, [Msg(next(o for o in self.out if o['event_type'] == 'route_costs'))], low=3, high=500000)))
+        reader.run()
+        starts = {p.topic: p.offset for p in holder['c'].assigned}
+        self.assertEqual(starts['t_-decisions'], 3)  # full retained history, not a tail
+        self.assertTrue(store.decisions_configured)
+        self.assertEqual(store.applied['route_costs'], 1)
 
 
 if __name__ == '__main__':

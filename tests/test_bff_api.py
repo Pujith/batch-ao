@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover
     HAVE_API = False
 
 from core.scoring import SegmentScorer
-from tests import test_scoring
+from tests import test_routing, test_scoring
 
 
 @unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
@@ -87,6 +87,63 @@ class BffApiTests(unittest.TestCase):
         self.assertEqual(ok.headers.get('access-control-allow-origin'), 'https://web.example.app')
         bad = self.client.get('/api/metrics', headers={'Origin': 'https://evil.example'})
         self.assertNotIn('access-control-allow-origin', bad.headers)
+
+
+@unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
+class BffApiDecisionTests(unittest.TestCase):
+    """Phase 2 from real planner output through the HTTP API (replay source, no broker)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.run_all = staticmethod(test_routing.RoutingTests.run_all)
+        test_routing.RoutingTests.setUpClass.__func__(cls)
+        cls.tmp = tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False)
+        # a mid-run snapshot (first three minutes): JOB_9921 late and alerting, others still driving
+        keep = [e for e in cls.rqi + cls.matched + cls.out if e['event_time'] < '2026-11-29T00:03:00.000Z']
+        for e in cls.rqi + keep:
+            cls.tmp.write(json.dumps(e) + '\n')
+        cls.tmp.close()
+        cls.env = {k: os.environ.get(k) for k in ('BFF_SOURCE', 'BFF_REPLAY_FILE')}
+        os.environ.update(BFF_SOURCE='kafka', BFF_REPLAY_FILE=cls.tmp.name)
+        import api.main as main
+        cls.main = importlib.reload(main)
+        cls.client = TestClient(cls.main.app)
+        cls.client.__enter__()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        os.unlink(cls.tmp.name)
+        for k, v in cls.env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        importlib.reload(cls.main)
+
+    def test_jobs_routes_and_capabilities_are_real(self):
+        d = self.client.get('/api/jobs').json()
+        self.assertTrue(d['available'])
+        self.assertTrue(all(d['meta']['capabilities'][k] for k in ('routes', 'jobs', 'alerts')))
+        self.assertFalse(d['meta']['capabilities']['hazards'])
+        by = {j['job_id']: j for j in d['jobs']}
+        self.assertEqual(by['JOB_9921']['sla_status'], 'late')
+        self.assertEqual(by['JOB_9921']['recommended_route_id'], 'R_A')
+        r = self.client.get('/api/jobs/JOB_9921/routes').json()
+        self.assertEqual(r['recommended_route_id'], 'R_A')
+        self.assertTrue(r['routes'][0]['legs'])
+        self.assertEqual(self.client.get('/api/jobs/NOPE').status_code, 404)
+        self.assertEqual(self.client.get('/api/jobs/NOPE/routes').status_code, 404)
+
+    def test_alert_feed_metrics_and_driver_views(self):
+        alerts = self.client.get('/api/alerts').json()['alerts']
+        self.assertEqual([(a['asset_id'], a['severity']) for a in alerts], [('TRUCK_001', 'critical')])
+        m = self.client.get('/api/metrics').json()
+        self.assertEqual((m['deliveries_at_risk'], m['open_alerts']), (1, 1))
+        self.assertIsNone(m['active_hazards'])
+        job = self.client.get('/api/driver/job', params={'vehicle': 'TRUCK_001'}).json()
+        self.assertTrue(job['available'])
+        self.assertEqual(job['job']['job_id'], 'JOB_9921')
+        mine = self.client.get('/api/driver/alerts', params={'vehicle': 'TRUCK_001'}).json()['alerts']
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(self.client.get('/api/driver/alerts', params={'vehicle': 'TRUCK_002'}).json()['alerts'], [])
 
 
 if __name__ == '__main__':

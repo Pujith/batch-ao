@@ -190,7 +190,7 @@ def mock_jobs(w: World, now: datetime) -> list[dict[str, Any]]:
         elif status != "on_track":
             suggestion = "No better route from here. Inform the customer; reordering stops is not built yet."
         out.append({
-            "job_id": js["job_id"], "asset_id": js["asset_id"], "driver_id": js["driver_id"],
+            "job_id": js["job_id"], "asset_id": js["asset_id"], "driver_id": js["driver_id"], "status": "active",
             "delivery_priority": js["priority"], "cargo_sensitivity": js["cargo"],
             "current_stop_sequence": js["stop"], "total_stops": js["stops"],
             "delivery_window_start": _iso(window_end - timedelta(hours=1)), "delivery_window_end": _iso(window_end),

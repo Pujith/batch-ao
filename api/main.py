@@ -433,7 +433,7 @@ def vehicles() -> dict[str, Any]:
 @app.get("/api/alerts")
 def get_alerts() -> dict[str, Any]:
     if SOURCE == "kafka":
-        return {"meta": STORE.meta(), "alerts": []}  # alert stage not deployed
+        return {"meta": STORE.meta(), "alerts": STORE.alerts()}  # delivery alerts only; no hazard stage yet
     now = _now()
     return {"meta": meta(now), "alerts": alerts(now)}
 
@@ -483,7 +483,7 @@ def driver_me(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
 @app.get("/api/driver/alerts")
 def driver_alerts(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
     if SOURCE == "kafka":
-        return {"meta": STORE.meta(), "alerts": []}
+        return {"meta": STORE.meta(), "alerts": [a for a in STORE.alerts() if a["asset_id"] == vehicle]}
     now = _now()
     return {"meta": meta(now), "alerts": [a for a in alerts(now) if a["asset_id"] == vehicle]}
 
@@ -495,7 +495,8 @@ async def stream(vehicle: str | None = None) -> StreamingResponse:
         while True:
             seq += 1
             if SOURCE == "kafka":
-                payload = {"seq": seq, "meta": STORE.meta(), "vehicles": STORE.vehicles(), "alerts": []}
+                mine = [a for a in STORE.alerts() if vehicle is None or a["asset_id"] == vehicle]
+                payload = {"seq": seq, "meta": STORE.meta(), "vehicles": STORE.vehicles(), "alerts": mine}
             else:
                 now = _now()
                 payload = {"seq": seq, "meta": meta(now), "vehicles": fleet(now), "alerts": alerts(now)}
@@ -525,7 +526,9 @@ def _job(job_id: str) -> tuple[datetime, dict[str, Any]]:
 @app.get("/api/jobs")
 def get_jobs() -> dict[str, Any]:
     if SOURCE == "kafka":
-        return _unavailable("route cost and delivery SLA", jobs=[])
+        if not STORE.decisions_enabled():
+            return _unavailable("route cost and delivery SLA", jobs=[])
+        return {"meta": STORE.meta(), "available": True, "jobs": STORE.jobs_view()}
     now = _now()
     return {"meta": meta(now), "available": True, "jobs": ops.mock_jobs(WORLD, now)}
 
@@ -533,7 +536,10 @@ def get_jobs() -> dict[str, Any]:
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str) -> dict[str, Any]:
     if SOURCE == "kafka":
-        raise HTTPException(404, "route and SLA stage not deployed")
+        found = STORE.job(job_id) if STORE.decisions_enabled() else None
+        if found is None:
+            raise HTTPException(404, "unknown job, or the route and SLA stage is not deployed")
+        return {"meta": STORE.meta(), "available": True, "job": found}
     now, job = _job(job_id)
     return {"meta": meta(now), "available": True, "job": job}
 
@@ -541,7 +547,11 @@ def get_job(job_id: str) -> dict[str, Any]:
 @app.get("/api/jobs/{job_id}/routes")
 def get_job_routes(job_id: str) -> dict[str, Any]:
     if SOURCE == "kafka":
-        raise HTTPException(404, "route and SLA stage not deployed")
+        found = STORE.job(job_id) if STORE.decisions_enabled() else None
+        if found is None:
+            raise HTTPException(404, "unknown job, or the route and SLA stage is not deployed")
+        return {"meta": STORE.meta(), "available": True, "job_id": job_id, "recommended_route_id": found["recommended_route_id"],
+                "reason_summary": found["reason_summary"], "scoring_version": found["scoring_version"], "routes": found["routes"]}
     now, job = _job(job_id)
     return {"meta": meta(now), "available": True, "job_id": job_id, "recommended_route_id": job["recommended_route_id"],
             "reason_summary": job["reason_summary"], "scoring_version": job["scoring_version"], "routes": job["routes"]}
@@ -615,7 +625,9 @@ def get_pipeline_health() -> dict[str, Any]:
 @app.get("/api/driver/job")
 def driver_job(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
     if SOURCE == "kafka":
-        return _unavailable("route cost and delivery SLA", job=None)
+        if not STORE.decisions_enabled():
+            return _unavailable("route cost and delivery SLA", job=None)
+        return {"meta": STORE.meta(), "available": True, "job": STORE.driver_job(vehicle)}
     now = _now()
     job = next((j for j in ops.mock_jobs(WORLD, now) if j["asset_id"] == vehicle), None)
     return {"meta": meta(now), "available": True, "job": job}
