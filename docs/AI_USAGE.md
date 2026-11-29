@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — Phase 2 route cost and delivery SLA stage
+
+- Tool: Anthropic Claude (Claude Code). Produced `core/routing.py` (pure route cost and SLA engine), the `decide` Condense worker, three contracts (`delivery_job`, `route_costs`, `alert`) with fixtures, routing parameters and a route-only network config (all PROPOSED), synthetic job events in the simulator, BFF support for decisions, UI handling of finished and route-only items, a deployment variable template and DECISIONS_RUNBOOK.
+- Verification: unit and end-to-end tests with real offline pipeline output (replay determinism, late then arrival lifecycle, observed-speed detour choice, off-route, stopped vehicle, expired evidence, rebuild publishes nothing), worker tests with broker doubles, BFF and HTTP API tests. A read-only metadata check on the shared broker confirmed the two new topics do not exist yet. The stage has **not** been deployed or run against the broker; no processing was run outside Condense.
+
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 
 - Tool: Anthropic Claude (Claude Code) with the third-party Hallmark design skill (nutlope/hallmark, MIT, installed project-level; Together AI features unused). Produced `web/`, `mobile/`, `shared/`, `api/` (mock, Kafka and file-replay BFF), `DESIGN.md`, `tests/test_bff_kafka.py`, FRONTEND.md and the Vercel deployment handoff. React, Vite, TypeScript, FastAPI, uvicorn and Red Hat fonts are third-party (open-source licences).

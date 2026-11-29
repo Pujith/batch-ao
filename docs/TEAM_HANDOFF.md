@@ -32,6 +32,7 @@ The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batc
 | File | Purpose |
 | --- | --- |
 | [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** Vercel projects, BFF hosting, environment, gates, verification checklist |
+| [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) | Phase 2 route cost and SLA stage: topics, deployment steps, behaviour and limits |
 | [FRONTEND.md](FRONTEND.md) | Frontend/BFF package structure, components, API contract, rules |
 | [../DESIGN.md](../DESIGN.md) | Locked design system (Furrow, light only) |
 | [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md) | Current topic inventory, UI feeds, fields and read-side integration |

@@ -12,7 +12,7 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 
 The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The two frontends only read the BFF; the BFF only reads two Kafka topics. Do not move any processing into the apps or the BFF.
 
-State at handoff: Phases 1 to 3 are built. Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phases 2 and 3 (routes, deliveries, vehicle health, idle) have no pipeline stage, so they work only against the invented mock fixtures; in Kafka mode they show "stage not deployed". No hosted deployment exists yet. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; it needs two new topics and a Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
 
 ## 2. Rules before you start (important)
 
@@ -81,6 +81,7 @@ Runtime environment (set in the host's secret manager, never in the image or rep
 | `KAFKA_RQI_TOPIC` | `batch-ao_-rqi-segments` |
 | `KAFKA_MATCHED_TOPIC` | `batch-ao_-positions-matched-scoring` |
 | `KAFKA_CONSUMER_GROUP` | `batch-ao_-dashboard-v1` (a label only; the BFF never commits offsets) |
+| `KAFKA_DECISIONS_TOPIC` | `batch-ao_-job-decisions` once the Phase 2 `decide` stage is deployed ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); leave unset before that |
 
 ### Gates to clear before the BFF can work from a hosted environment
 

@@ -27,6 +27,15 @@ The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/stre
 
 Important: normalized events still have `event_type=position`, **not** `normalized_position`; that name identifies the validation schema. Event type and Kafka topic are different concepts.
 
+## Phase 2 topics: delivery decisions (new, not yet created)
+
+| Topic (suggested) | Writer | Reader | Event type / key | Purpose |
+| --- | --- | --- | --- | --- |
+| `batch-ao_-delivery-jobs` | simulator (`KAFKA_JOBS_TOPIC`) | `road-qi-decisions` | `delivery_job` / asset_id | Job state: window, stops, candidate routes as ordered directed segments |
+| `batch-ao_-job-decisions` | `road-qi-decisions` | BFF (`KAFKA_DECISIONS_TOPIC`) | `route_costs` and `alert` / job_id | Ranked routes with unit-labelled values, SLA status, delivery alerts |
+
+The BFF reads only `job-decisions` for Phase 2. Projection key `(sim_run_id, job_id)` with the greatest `revision` (revisions derive from the scenario clock, never compare across runs); alerts upsert by `payload.alert_id` and only `status=open` is shown. A `route_costs` whose `payload.job.status` is `completed` is the final outcome: no routes, SLA status says on time or late. Schemas: `schemas/delivery_job.json`, `schemas/route_costs.json`, `schemas/alert.json`; samples in `fixtures/valid`. Deployment and behaviour: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
+
 ## Topics not used by the current pipeline
 
 These names occurred during testing. No current worker binding below points to them. They can contain plausible but old outputs; the frontend must not mix them into the live stream.

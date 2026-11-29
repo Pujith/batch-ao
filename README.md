@@ -4,6 +4,8 @@ Implementation base: [build specification](docs/CONFIGURE26_BUILD_SPEC.md).
 Technology decisions: [TECH_STACK.md](docs/TECH_STACK.md).
 Teammates and AI assistants: start with [TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md) for deployment roles, verified output, troubleshooting and the reading order.
 
+**Phase 2 route cost and delivery SLA stage:** [DECISIONS_RUNBOOK.md](docs/DECISIONS_RUNBOOK.md) (implemented and tested offline, not yet deployed).
+
 **Frontend deployment handoff (Vercel):** [FRONTEND_DEPLOYMENT_HANDOFF.md](docs/FRONTEND_DEPLOYMENT_HANDOFF.md); structure and components: [FRONTEND.md](docs/FRONTEND.md); design: [DESIGN.md](DESIGN.md).
 
 **Frontend topic/data guide:** [TOPICS_AND_FRONTEND.md](docs/TOPICS_AND_FRONTEND.md). Use rqi-segments for scores and positions-matched-scoring for vehicle markers through a backend consumer.

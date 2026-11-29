@@ -15,6 +15,10 @@ Current data reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Saved 
 
 Keep one intended worker per role. Count stopped/older deployments if the platform still charges them. Four processors fit the ten-connector rule only if the full workspace total also fits; do not assume other team components are zero. The accepted spec's combined logical stages were split into these four physical deployments; reserve budget must cover that split.
 
+## Fifth processing deployment (Phase 2, planned)
+
+`road-qi-decisions` (`ROAD_QI_STAGE=decide`) reads matched positions, RQI and delivery jobs and writes route costs and alerts. It adds one deployment (five processors) and two topics (`delivery-jobs`, `job-decisions`), which would bring the workspace to ten topics. See [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) for the budget choice; nothing is created or deleted by the code.
+
 ## Six active topics
 
 | Topic | Partitions | Purpose |
