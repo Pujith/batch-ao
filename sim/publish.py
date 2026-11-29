@@ -24,6 +24,7 @@ from adapters.condense.kafka_config import check_resources, connection_settings,
 from core.contracts import validate
 from core.events import utc_text
 from sim.generate import check_config, positions, public_segments
+from sim.jobs import job_event, load_jobs
 
 LOG = logging.getLogger(__name__)
 
@@ -78,7 +79,8 @@ def clock_event(run_id, sequence, scenario_now, lifecycle, speedup, allowed_late
 
 def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, speedup, stop,
                   allowed_lateness_s=5, finalization_delay_s=10, monotonic=time.monotonic,
-                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record, evidence_topic=None):
+                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record, evidence_topic=None,
+                  jobs_topic=None, jobs_config=None):
     if not math.isfinite(speedup) or speedup <= 0:
         raise ValueError('speedup must be finite and positive')
     if (not math.isfinite(allowed_lateness_s) or allowed_lateness_s < 0
@@ -117,6 +119,23 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
                     density_reason='synthetic_closed_world_upper_bound_not_real_traffic'))
             validate(traffic,'segment_traffic')
             send(producer,evidence_topic,traffic,segment,stop,partition=0)
+    jobs_cfg = jobs_config if jobs_config is not None else (load_jobs() if jobs_topic else None)
+    job_rev, last_job_time, last_event = 0, start, {}
+    if jobs_topic:
+        # Each asset's last position ends its job; heartbeats keep job state inside topic retention.
+        for e in positions(c, seed, run_id, now()):
+            last_event[e['asset_id']] = e['event_time']
+
+    def publish_jobs(event_time, only=None, status='active'):
+        nonlocal job_rev
+        job_rev += 1
+        for job in jobs_cfg['jobs']:
+            if only is None or job['asset_id'] == only:
+                send(producer, jobs_topic, job_event(jobs_cfg, job, run_id, start, event_time, now(), job_rev, status),
+                     job['asset_id'], stop)
+
+    if jobs_topic:
+        publish_jobs(start)
     control('started')
     LOG.info('sim_cycle_started run=%s speedup=%s', run_id, speedup)
     try:
@@ -129,6 +148,13 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
             validate(event, 'position')
             send(producer, topic, event, event['asset_id'], stop)
             scenario_now = event['event_time']
+            if jobs_topic:
+                t = datetime.fromisoformat(event['event_time'])
+                if (t - last_job_time).total_seconds() >= jobs_cfg['heartbeat_s']:
+                    last_job_time = t
+                    publish_jobs(t)
+                if last_event.get(event['asset_id']) == event['event_time']:
+                    publish_jobs(t, only=event['asset_id'], status='completed')
             count += 1
             if count == 1:
                 LOG.info('sim_first_position_confirmed run=%s', run_id)
@@ -181,7 +207,12 @@ def main():
         from confluent_kafka import Producer
         from confluent_kafka.admin import AdminClient
         evidence_topic=env.get('KAFKA_EVIDENCE_TOPIC') or None
+        jobs_topic=env.get('KAFKA_JOBS_TOPIC') or None
         required=[env['KAFKA_INPUT_TOPIC'],env['KAFKA_CONTROL_TOPIC']]
+        if jobs_topic:
+            check_resources(env,('KAFKA_JOBS_TOPIC',))
+            if jobs_topic in required or jobs_topic==env.get('KAFKA_EVIDENCE_TOPIC'):raise ValueError('jobs topic must differ')
+            required.append(jobs_topic)
         if evidence_topic:
             check_resources(env,('KAFKA_EVIDENCE_TOPIC',))
             if evidence_topic in required:raise ValueError('evidence topic must differ')
@@ -198,7 +229,8 @@ def main():
             cycle += 1
             _, end = publish_cycle(scenario, producer, env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC'],
                                    f'{label}-{cycle:06d}', start, args.seed, args.speedup, stop,
-                                   args.allowed_lateness_s, args.finalization_delay_s, evidence_topic=evidence_topic)
+                                   args.allowed_lateness_s, args.finalization_delay_s, evidence_topic=evidence_topic,
+                                   jobs_topic=jobs_topic)
             # Accelerated scenario time never jumps backwards between cycles.
             start = max(datetime.now(timezone.utc), end + timedelta(seconds=scenario['sample_interval_s']))
     except PublishStopped:
