@@ -11,7 +11,7 @@ import math
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 KINDS = {'position', 'normalized_position', 'reference_segment', 'matched_position',
-         'sim_control', 'segment_traffic'}
+         'sim_control', 'segment_traffic', 'pass_observation', 'rqi_segment'}
 
 
 @lru_cache(maxsize=None)
@@ -46,6 +46,18 @@ def validate(event, kind):
     p = event['payload']
     if kind == 'normalized_position' and not math.isclose(p['speed_mps'], p['speed_kmh'] / 3.6, abs_tol=1e-9):
         raise ValueError('inconsistent speed units')
+    if kind == 'pass_observation':
+        if event['asset_id'] != p['asset_id'] or event['trip_id'] != p['trip_id']:
+            raise ValueError('pass entity mismatch')
+        if p['enter_time'] > p['exit_time'] or p['exit_time'] != event['event_time']:
+            raise ValueError('invalid pass interval')
+        if p['reference_valid'] != (p['journey_reference_speed_kmh'] is not None and p['journey_reference_speed_kmh'] > 0):
+            raise ValueError('invalid pass reference validity')
+    if kind == 'rqi_segment':
+        if p['class'] == 'unknown' and p['rqi'] is not None:
+            raise ValueError('unknown RQI must be null')
+        if p['freshness'] == 'stale' and (p['class'] != 'unknown' or p['rqi'] is not None):
+            raise ValueError('stale RQI must be unknown')
     if kind == 'reference_segment':
         if p['from_node'] == p['to_node']:
             raise ValueError('segment must have distinct directed endpoints')

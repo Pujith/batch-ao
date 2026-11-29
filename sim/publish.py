@@ -23,7 +23,7 @@ import uuid
 from adapters.condense.kafka_config import check_resources, connection_settings, ensure_topics, ConfigurationError
 from core.contracts import validate
 from core.events import utc_text
-from sim.generate import check_config, positions
+from sim.generate import check_config, positions, public_segments
 
 LOG = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ def clock_event(run_id, sequence, scenario_now, lifecycle, speedup, allowed_late
 
 def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, speedup, stop,
                   allowed_lateness_s=5, finalization_delay_s=10, monotonic=time.monotonic,
-                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record):
+                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record, evidence_topic=None):
     if not math.isfinite(speedup) or speedup <= 0:
         raise ValueError('speedup must be finite and positive')
     if (not math.isfinite(allowed_lateness_s) or allowed_lateness_s < 0
@@ -96,8 +96,26 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
         event = clock_event(run_id, sequence, scenario_now, lifecycle, speedup,
                             allowed_lateness_s, finalization_delay_s, now())
         send(producer, control_topic, event, run_id, stop)
+        if evidence_topic:
+            send(producer, evidence_topic, event, run_id, stop)
         sequence += 1
 
+    if evidence_topic:
+        # Explicit synthetic closed-world upper bound, not observed fleet density.
+        # At most vehicle_count scenario vehicles can occupy any segment. This
+        # feed uses no true_quality values or slowdown labels.
+        generated = list(positions(c, seed, run_id, now()))
+        end = utc_text(datetime.fromisoformat(generated[-1]['event_time']) + timedelta(seconds=c['sample_interval_s']))
+        for ref in public_segments(c):
+            stamp=now(); segment=ref['segment_id']; direction=ref['direction_id']
+            traffic=dict(schema_version='1.0',event_type='segment_traffic',event_id=hashlib.sha256(f'{run_id}:traffic:{segment}:{direction}'.encode()).hexdigest(),
+                sim_run_id=run_id,producer_id='configure26-synthetic-traffic-upper-bound',event_time=end,
+                ingested_at=stamp,processed_at=stamp,revision=1,segment_id=segment,direction_id=direction,
+                payload=dict(interval_start=c['start_time'],interval_end=end,vehicle_count=c['vehicle_count'],
+                    density_vehicles_per_km=c['vehicle_count']/ref['payload']['length_km'],
+                    density_reason='synthetic_closed_world_upper_bound_not_real_traffic'))
+            validate(traffic,'segment_traffic')
+            send(producer,evidence_topic,traffic,segment,stop)
     control('started')
     LOG.info('sim_cycle_started run=%s speedup=%s', run_id, speedup)
     try:
@@ -161,7 +179,16 @@ def main():
         config = connection_settings(env)
         from confluent_kafka import Producer
         from confluent_kafka.admin import AdminClient
-        ensure_topics(AdminClient(config), [env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC']])
+        evidence_topic=env.get('KAFKA_EVIDENCE_TOPIC') or None
+        required=[env['KAFKA_INPUT_TOPIC'],env['KAFKA_CONTROL_TOPIC']]
+        if evidence_topic:
+            check_resources(env,('KAFKA_EVIDENCE_TOPIC',))
+            if evidence_topic in required:raise ValueError('evidence topic must differ')
+            required.append(evidence_topic)
+        ensure_topics(AdminClient(config),required)
+        if evidence_topic:
+            metadata=AdminClient(config).list_topics(timeout=10)
+            if len(metadata.topics[evidence_topic].partitions)!=1:raise ValueError('evidence topic requires one partition')
         producer = Producer({**config, 'enable.idempotence': True, 'delivery.timeout.ms': 10000,
                              'partitioner': 'consistent',
                              'queue.buffering.max.messages': 1000})
@@ -173,7 +200,7 @@ def main():
             cycle += 1
             _, end = publish_cycle(scenario, producer, env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC'],
                                    f'{label}-{cycle:06d}', start, args.seed, args.speedup, stop,
-                                   args.allowed_lateness_s, args.finalization_delay_s)
+                                   args.allowed_lateness_s, args.finalization_delay_s, evidence_topic=evidence_topic)
             # Accelerated scenario time never jumps backwards between cycles.
             start = max(datetime.now(timezone.utc), end + timedelta(seconds=scenario['sample_interval_s']))
     except PublishStopped:

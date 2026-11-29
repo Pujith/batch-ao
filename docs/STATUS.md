@@ -1,5 +1,13 @@
 # Delivery status — 29 November 2026 (IST)
 
+## Latest: scoring increment ready for deployment
+
+Finite live pipeline run now verified from both uploaded logs: 1,108 new normalized/matched outputs, 1,100 matched and eight explicit unmatched, no application errors. Subsequent matcher restart replayed 1,110 cumulative inputs and published zero old outputs. Current normalized input is the newly retained canonical topic; the earlier v2 setup below is historical.
+
+Implemented locally: pass_observation/rqi_segment schemas and samples, candidate-excluding journey baseline, moving/stop separation, independent-vehicle evidence and proposed speed-only RQI, explicit synthetic traffic upper-bound export and scenario-clock reevaluation. New passes/rqi roles require explicit proposed-dev profile and one ordered evidence partition. No normalizer changes. Deployment/live scoring and full-spec confounders, timeout/watermarks, production recovery and frontend remain open. See [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md).
+
+The following sections retain the earlier single-message milestone and historical failure context; scoring runbook supersedes their pre-scoring next-work list.
+
 Read [TEAM_HANDOFF.md](TEAM_HANDOFF.md) first for teammate/AI onboarding, role explanations and the documentation map.
 
 ## Verified live evidence

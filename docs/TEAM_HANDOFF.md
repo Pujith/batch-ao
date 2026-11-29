@@ -1,5 +1,7 @@
 # Team handoff — 29 November 2026 (IST)
 
+**Latest increment:** pass aggregation, explicit synthetic traffic export and proposed speed-only RQI are now implemented locally with new passes/rqi roles. Start [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md) for deployment and frontend contracts. The older chronological handoff below describes the pre-scoring milestone. Current runtime input was recreated as batch-ao_-positions-normalized with organizer-reported 24-hour retention; matcher input switched there. Finite 1,108-position run and live restart replay of 1,110 records with zero republished outputs are verified from supplied logs. Scoring itself is not yet live-verified.
+
 Start here after pulling `main`. This is the teammate/AI reading guide. The accepted [build specification](CONFIGURE26_BUILD_SPEC.md) defines scope; [STATUS](STATUS.md) defines current delivery evidence. Historical entries in AI_USAGE describe their date, not necessarily current blockers. Do not assume a green deployment means correct role or end-to-end delivery.
 
 ## What we are building

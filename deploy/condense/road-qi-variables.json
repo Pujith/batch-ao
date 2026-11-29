@@ -4,76 +4,76 @@
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Assigned Kafka bootstrap servers, including ports."
+    "about_variable": "Assigned Kafka broker addresses and ports"
   },
   {
     "env_name": "KAFKA_SECURITY_PROTOCOL",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Assigned protocol: PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL."
+    "about_variable": "Assigned Kafka security protocol"
   },
   {
     "env_name": "KAFKA_TOPIC_PREFIX",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Exact organizer-assigned prefix; do not infer from workspace name."
+    "about_variable": "Exact organizer-assigned resource prefix"
   },
   {
     "env_name": "KAFKA_INPUT_TOPIC",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Existing raw-position topic; must begin with assigned prefix."
+    "about_variable": "Existing input topic for this worker"
   },
   {
     "env_name": "KAFKA_OUTPUT_TOPIC",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Normalized-position output topic; must begin with assigned prefix and differ from input."
+    "about_variable": "Distinct output topic for this worker"
   },
   {
     "env_name": "KAFKA_CONSUMER_GROUP",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "",
-    "about_variable": "Consumer group for this worker; must begin with assigned prefix."
+    "about_variable": "Dedicated consumer group base"
   },
   {
     "env_name": "KAFKA_SASL_MECHANISM",
     "variable_type": "String",
     "mandatory": false,
     "default_value": "",
-    "about_variable": "Required when protocol uses SASL; use assigned mechanism."
+    "about_variable": "Kafka SASL mechanism: SCRAM-SHA-512"
   },
   {
     "env_name": "KAFKA_SASL_USERNAME",
     "variable_type": "String",
     "mandatory": false,
     "default_value": "",
-    "about_variable": "Required when protocol uses SASL; enter privately in Condense."
+    "about_variable": "Assigned Kafka SASL username"
   },
   {
     "env_name": "KAFKA_SASL_PASSWORD",
     "variable_type": "Password",
     "mandatory": false,
     "default_value": "",
-    "about_variable": "Required when protocol uses SASL; enter privately in Condense."
+    "about_variable": "Enter Kafka password privately"
   },
   {
     "env_name": "KAFKA_SSL_CA_LOCATION",
     "variable_type": "String",
     "mandatory": false,
     "default_value": "",
-    "about_variable": "Optional CA certificate path inside the running container; leave empty unless provided."
+    "about_variable": "Optional mounted CA certificate path"
   },
   {
     "env_name": "ROAD_QI_STAGE",
     "variable_type": "String",
     "mandatory": true,
     "default_value": "normalize",
-    "about_variable": "normalize for existing raw-to-normalized worker; match for normalized-to-matched deployment."
+    "about_variable": "Worker role: normalize, match, passes, rqi"
   }
 ]

@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://configure26.invalid/schemas/pass_observation.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "const": "pass_observation"
+    },
+    "sim_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "pass_id": {
+          "type": "string"
+        },
+        "asset_id": {
+          "type": "string"
+        },
+        "trip_id": {
+          "type": "string"
+        },
+        "asset_class": {
+          "type": "string"
+        },
+        "road_type": {
+          "type": "string"
+        },
+        "reference_source": {
+          "type": "string"
+        },
+        "enter_time": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+        },
+        "exit_time": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+        },
+        "distance_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "moving_distance_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "covered_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "elapsed_time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "moving_time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stopped_time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "n_moving_samples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reference_samples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reference_distance_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reference_duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "heading_change_max_deg_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "moving_median_speed_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "moving_p10_speed_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "moving_min_speed_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "elapsed_mean_speed_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "journey_reference_speed_kmh": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "speed_drop_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "median_throttle_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "median_engine_rpm": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "max_gradient_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "partial": {
+          "type": "boolean"
+        },
+        "stop_detected": {
+          "type": "boolean"
+        },
+        "stop_zone_overlap": {
+          "type": "boolean"
+        },
+        "reference_valid": {
+          "type": "boolean"
+        },
+        "match_quality": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gps_quality_status": {
+          "enum": [
+            "unknown",
+            "partial",
+            "known"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "pass_id",
+        "asset_id",
+        "trip_id",
+        "asset_class",
+        "road_type",
+        "reference_source",
+        "enter_time",
+        "exit_time",
+        "distance_m",
+        "moving_distance_m",
+        "covered_fraction",
+        "elapsed_time_s",
+        "moving_time_s",
+        "stopped_time_s",
+        "n_moving_samples",
+        "reference_samples",
+        "reference_distance_m",
+        "reference_duration_s",
+        "heading_change_max_deg_s",
+        "moving_median_speed_kmh",
+        "moving_p10_speed_kmh",
+        "moving_min_speed_kmh",
+        "elapsed_mean_speed_kmh",
+        "journey_reference_speed_kmh",
+        "speed_drop_ratio",
+        "median_throttle_pct",
+        "median_engine_rpm",
+        "max_gradient_pct",
+        "partial",
+        "stop_detected",
+        "stop_zone_overlap",
+        "reference_valid",
+        "match_quality",
+        "gps_quality_status",
+        "reasons"
+      ],
+      "additionalProperties": false
+    },
+    "segment_id": {
+      "type": "string"
+    },
+    "direction_id": {
+      "type": "string"
+    },
+    "geometry_version": {
+      "type": "string"
+    },
+    "parameter_version": {
+      "type": "string"
+    },
+    "source_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    },
+    "algo_version": {
+      "type": "string"
+    },
+    "asset_id": {
+      "type": "string"
+    },
+    "trip_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "sim_run_id",
+    "producer_id",
+    "event_time",
+    "ingested_at",
+    "processed_at",
+    "revision",
+    "payload",
+    "segment_id",
+    "direction_id",
+    "geometry_version",
+    "parameter_version",
+    "source_event_ids",
+    "algo_version",
+    "asset_id",
+    "trip_id"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0",
+  "event_type": "rqi_segment",
+  "event_id": "85f6db29616e73e9ce281e0c02818205b7499793ef0646c5adc78831903450aa",
+  "sim_run_id": "score-proof",
+  "producer_id": "road-qi-rqi_segment",
+  "event_time": "2026-11-29T00:12:09.533Z",
+  "ingested_at": "2026-11-29T00:00:00.000Z",
+  "processed_at": "2026-11-29T00:00:00.000Z",
+  "revision": 17,
+  "segment_id": "HW_SLOW",
+  "direction_id": "east",
+  "geometry_version": "synthetic-highway-v1",
+  "parameter_version": "PROPOSED-scoring-dev-v1",
+  "algo_version": "pass-rqi-demo-v1",
+  "source_event_ids": [
+    "1edfaeab8cef74fe4c9ec0c4a4b80d76141504599ed166fa23adc0bf21654d8c",
+    "3f38dcb1f3426198f4561b62f3e1561a661af4c2d9f2897b904d5c39f725ff79",
+    "ad211f36eb68505918638d31f4fa3654a79cd74fb06d88b77e146ed4a5dafa87",
+    "b3d19446d29823cb7b26f1fc3d07b86b792cfac8c315b7667e8d9be6a07f6694"
+  ],
+  "payload": {
+    "rqi": 0.0,
+    "class": "poor",
+    "confidence": 0.16299306893440155,
+    "confidence_kind": "proposed_heuristic_not_probability",
+    "confidence_reason": "speed_only_support_coverage_match_recency",
+    "freshness": "fresh",
+    "last_evidence_at": "2026-11-29T00:11:28.533Z",
+    "generated_at": "2026-11-29T00:00:00.000Z",
+    "expires_at": "2026-11-29T01:11:28.533Z",
+    "last_observed_class": "poor",
+    "last_observed_rqi": 0.0,
+    "state_change": "none",
+    "evidence": {
+      "n_vehicles": 3,
+      "n_passes": 3,
+      "speed_drop_ratio": 0.27756649289561386,
+      "baseline_kmh": 90.07970818590594,
+      "density_vehicles_per_km": 1.5,
+      "traffic_source": "explicit_segment_traffic",
+      "match_quality": 0.49954753471794777,
+      "coverage": 0.9944211807133161,
+      "signal_completeness": 0.3333333333333333
+    },
+    "score_terms": {
+      "speed": 1.0,
+      "vibration": null,
+      "tyre": null
+    },
+    "available_weights": {
+      "speed": 1,
+      "vibration": 0,
+      "tyre": 0
+    },
+    "pass_ids": [
+      "1edfaeab8cef74fe4c9ec0c4a4b80d76141504599ed166fa23adc0bf21654d8c",
+      "3f38dcb1f3426198f4561b62f3e1561a661af4c2d9f2897b904d5c39f725ff79",
+      "b3d19446d29823cb7b26f1fc3d07b86b792cfac8c315b7667e8d9be6a07f6694"
+    ],
+    "stretch_id": null,
+    "stretch_reason": "atomic_segment_only",
+    "reasons": [
+      "climb_evidence_unavailable",
+      "health_confirmation_unavailable",
+      "proposed_speed_only_score"
+    ]
+  }
+}

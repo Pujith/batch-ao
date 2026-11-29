@@ -4,6 +4,8 @@ Implementation base: [build specification](docs/CONFIGURE26_BUILD_SPEC.md).
 Technology decisions: [TECH_STACK.md](docs/TECH_STACK.md).
 Teammates and AI assistants: start with [TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md) for deployment roles, verified output, troubleshooting and the reading order.
 
+New scoring stage and frontend contract: [SCORING_RUNBOOK.md](docs/SCORING_RUNBOOK.md).
+
 Current delivery status and work split: [STATUS.md](docs/STATUS.md).
 Continuous publisher and matching deployment: [STREAMING_RUNBOOK.md](docs/STREAMING_RUNBOOK.md).
 
@@ -34,7 +36,7 @@ The same scenario, seed and run ID reproduce vehicle signals/event IDs. Operatio
 
 Implemented: deterministic scenario generation, formal schemas for position/normalized position/reference/matched position/traffic/clock events, typed validation, directed polyline matching with continuity/hysteresis, metric-distance geometry, isolated truth and correctness tests. See [CONTRACTS_AND_MATCHING.md](docs/CONTRACTS_AND_MATCHING.md) for contracts, fixtures, runnable offline matching and limitations.
 
-Not implemented yet: the remaining health/pass/RQI/hazard/route/job wire contracts, traffic publishing, stateful scoring, production durable checkpoints/outbox and full watermark integration, route ranking, API or UI. The new Kafka matching role reconstructs state from complete retained input independently per partition before processing new records. It requires ordered per-session events and stops on history loss or its 100,000-record per-partition budget. One live UI test is now verified through stored matched Kafka output; continuous publisher and live restart recovery remain unverified. Thresholds in config/matching.dev.json are proposed fixtures, not validated production values. Simulator acceleration/braking dynamics and realistic GPS noise remain future refinements.
+Implemented next: proposed demo pass/RQI contracts, pass aggregation, explicit synthetic traffic export and cross-vehicle speed-only RQI in new passes/rqi Condense roles. See the scoring runbook for configuration and declared limits. Still pending: health/hazard/route/job contracts, full confounder/watermark/revision logic, durable checkpoints/outbox, route ranking, API and UI. The new Kafka matching role reconstructs state from complete retained input independently per partition before processing new records. It requires ordered per-session events and stops on history loss or its 100,000-record per-partition budget. One live UI test is now verified through stored matched Kafka output; continuous publisher and live restart recovery remain unverified. Thresholds in config/matching.dev.json are proposed fixtures, not validated production values. Simulator acceleration/braking dynamics and realistic GPS noise remain future refinements.
 
 jsonschema 4.25.1 and pyproj 3.7.2 are pinned for this increment; full transitive lockfiles and Condense compatibility of the new dependencies remain to verify. The simulator's segments.jsonl now contains formal reference envelopes; regenerate earlier partial-reference exports.
 

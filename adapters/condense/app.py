@@ -8,8 +8,10 @@ def main():
         from adapters.condense.worker import main as run
     elif stage == 'match':
         from adapters.condense.match_worker import main as run
+    elif stage in ('passes', 'rqi'):
+        from adapters.condense.score_worker import main as run
     else:
-        raise SystemExit('ROAD_QI_STAGE must be normalize or match')
+        raise SystemExit('ROAD_QI_STAGE must be normalize, match, passes or rqi')
     run()
 
 

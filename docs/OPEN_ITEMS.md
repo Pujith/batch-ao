@@ -1,5 +1,7 @@
 # Platform integration gates — updated 29 November 2026 (IST)
 
+**Scoring update:** deploy the new passes/rqi roles per [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md), verify fresh retained matched/evidence topics, run publisher with KAFKA_EVIDENCE_TOPIC, and inspect RQI revisions. Finite live normalization/matching and basic matcher restart reconstruction are now verified; previous open references to those gates are historical. Scoring live recovery, full pass/RQI spec and dashboard remain open.
+
 User logs and a fetched matched Kafka record confirm one live synthetic raw -> normalized -> matched flow. Continuous publisher operation and live recovery remain gates. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md). See [STATUS.md](STATUS.md) and [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).
 
 1. Preserve working normalize/match deployments. Verify exact deployed source/image versions, role settings and bindings before future rebuilds; matcher output on matched-v2 is confirmed, full environment inventory is not.

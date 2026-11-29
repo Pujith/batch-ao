@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — pass and RQI demo increment
+
+- User authorized implementation, focused checking and commit/push under the deadline. Added strict pass/RQI schemas, samples, proposed/null parameter profiles, pure candidate-excluding pass builder and cross-vehicle speed-only scorer, replay adapters and new image roles. Simulator optionally emits explicit closed-world traffic upper bounds and copies controls to a single evidence log; no quality truth enters inference. Templates now satisfy the under-45-character description limit.
+- Local S1 check: nine passes, three independent slow-segment votes with ratios near 0.28, proposed poor RQI; no prior baseline -> unknown approach, absent/dense traffic -> unknown. Focused checks cover late traffic, duplicate/support counts, expiry, replay suppression and failed output/no commit. Full existing suite rerun once; missing new sample fixtures found and supplied before final check. No image build, broker change or live scoring claim.
+- Limits documented explicitly: one evidence partition, complete offset-zero history, 100,000-record input cap, no durable checkpoints/outbox, no wall-clock timeout/emission heartbeat/full watermark or late matched revisions, incomplete confounders/health/route/hazard/UI stages. This is a proposed synthetic demonstration, not calibrated road roughness. SCORING_RUNBOOK provides exact operator sequence and frontend fields. Existing core spec preserved.
+
+
 ## 29 November 2026 — live matching verification and team handoff
 
 - Tool: OpenAI ChatGPT/Codex. Updated TEAM_HANDOFF, README, STATUS, STREAMING_RUNBOOK, CONDENSE_MAPPING, OPEN_ITEMS and environment import guide for teammate/AI onboarding and current live evidence. No application behavior changed; simulator/restart work deferred by owner.
