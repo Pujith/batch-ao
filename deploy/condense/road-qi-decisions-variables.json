@@ -35,13 +35,6 @@
     "about_variable": "RQI segments topic"
   },
   {
-    "env_name": "KAFKA_JOBS_TOPIC",
-    "variable_type": "String",
-    "mandatory": true,
-    "default_value": "",
-    "about_variable": "Delivery jobs topic"
-  },
-  {
     "env_name": "KAFKA_OUTPUT_TOPIC",
     "variable_type": "String",
     "mandatory": true,
