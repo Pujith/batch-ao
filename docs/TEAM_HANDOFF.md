@@ -1,10 +1,10 @@
 # Team handoff — 29 November 2026 (IST)
 
-**Frontend teammate: start with [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).** It names every active/unused/historical topic, explains writers/readers, gives exact JSON paths, static map geometry, revision/upsert keys, partition/retention status and backend-consumer guidance. It is the current topic reference; older AI_USAGE entries describe their date.
+**Deploying the apps: start with [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)** (Vercel for `web/` and `mobile/`, the BFF host, gates, checklist). **Frontend or data work: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).** It names every active/unused/historical topic, explains writers/readers, gives exact JSON paths, static map geometry, revision/upsert keys, partition/retention status and backend-consumer guidance. It is the current topic reference; older AI_USAGE entries describe their date.
 
 ## Product and current delivery
 
-Road-QI infers suspicious road stretches from repeated localized vehicle slowdowns with traffic context. Current demo uses synthetic highway geometry and explicitly PROPOSED speed-only scoring. It is not physical roughness measurement. Core processing stays in Condense; the planned BFF only projects processed output for the browser.
+Road-QI infers suspicious road stretches from repeated localized vehicle slowdowns with traffic context. Current demo uses synthetic highway geometry and explicitly PROPOSED speed-only scoring. It is not physical roughness measurement. Core processing stays in Condense; the BFF in `api/` only projects processed output for the two browser apps (`web/` fleet manager dashboard, `mobile/` driver PWA).
 
 All four workers are now user-reported running:
 
@@ -15,9 +15,25 @@ All four workers are now user-reported running:
 | road-qi-passes / passes | positions-matched-scoring -> road-evidence-v2 | Vehicle passes, moving/stop statistics and prior journey references |
 | road-qi-scorer / rqi | road-evidence-v2 -> rqi-segments | Independent-vehicle and explicit traffic evidence -> proposed RQI |
 
+**Planned fifth worker (Phase 2, code and tests done, not deployed):**
+
+| Deployment/role | Input -> output (prepend batch-ao_-) | Behavior |
+| --- | --- | --- |
+| road-qi-decisions / decide | positions-matched-scoring + rqi-segments + delivery-jobs -> job-decisions | Ranks candidate routes and judges each delivery window; publishes route_costs and SLA alerts. Needs two new topics and a Condense deployment: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
+
 Names do not select roles: ROAD_QI_STAGE does. Scoring requires ROAD_QI_SCORING_PROFILE=proposed-dev. Current evidence-v2 has one partition; matched/scored topics have two. Older normalizer names included road-qi-v2 and road-qi-2; latest exact display name is not independently inventoried. Guided scoring version is 0.0.7; per-image source SHA is not independently confirmed.
 
 The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batch-ao_-road-evidence-v2 as well as raw/control bindings; without explicit traffic the corresponding run remains unknown. It publishes closed-world synthetic fleet-count density upper bounds, not real traffic or road-quality labels. Ground truth must never colour the map as an inferred result.
+
+## Frontend, BFF and phases (state at 29 November 2026)
+
+| Phase | Apps | Data |
+| --- | --- | --- |
+| 1: road quality, hazards | Built (dashboard map, segment detail; driver bad-road card, road-ahead strip, offline) | **Real**: RQI and matched positions through the BFF. Hazard zones and hazard-ahead alerts need a hazard stage that does not exist |
+| 2: routes, deliveries, delivery alerts | Built (Routes, Deliveries, Alerts; driver delivery, route, delay warning) | **Real after the `decide` stage is deployed** and `KAFKA_DECISIONS_TOPIC` is set; mock fixtures otherwise |
+| 3: vehicle health, maintenance, idle, truth | Built | Mock fixtures only; no health or idle stage. Truth versus detected and BFF health are real |
+
+The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; hosting is the open item (Vercel plus a long-running BFF host).
 
 ## Verified evidence
 
@@ -25,6 +41,8 @@ The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batc
 - Matcher restart replayed 1110 cumulative records with zero republished output.
 - Latest pass logs advanced from 1109 inputs/nine passes to 2217 inputs/18 passes: nine new passes for 1108 additional matched records.
 - Scorer first replayed nine earlier evidence records without republishing. Fresh run then consumed 25 new evidence inputs and emitted 51 updates; latest logs classify HW_SLOW poor, HW_RECOVERY good and HW_APPROACH unknown. Multiple score updates are not independent vehicle votes.
+- Frontend end to end (observed by the assistant, not user logs): a fresh simulator run (`e2e-phase1`) went through the deployed workers; the BFF in Kafka mode, reading the live topics read-only, applied the new RQI and matched records without drops, and the dashboard showed HW_SLOW poor, HW_RECOVERY good, HW_APPROACH unknown, with the source chip "Synthetic scenario via Kafka".
+- Phase 2 stage verified offline only: a full synthetic run through the planner (JOB_9921 late alert then cleared on arrival, JOB_9922 on track, JOB_9923 at risk), worker tests with broker doubles and BFF API tests. Never run against the broker; the two new topics do not exist yet.
 - Full latest RQI payload has not yet been fetched. Local sample JSON is labelled example, not live evidence. Broker reset/timeouts were followed by successful output; do not call all future connectivity problems resolved.
 
 ## Read next
@@ -45,7 +63,7 @@ The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batc
 | [CONFIGURE26_BUILD_SPEC.md](CONFIGURE26_BUILD_SPEC.md) | Accepted scope; planned features are not all implemented |
 | [AI_USAGE.md](AI_USAGE.md) | Dated implementation, validation and corrections |
 
-Schemas and complete local examples: schemas/ and fixtures/valid/. Static map reference: config/reference-segments.dev.json. Code: adapters/condense/{app,worker,match_worker,score_worker}.py, core/{matching,scoring,contracts}.py and sim/publish.py. Current local suite: 57 passing tests; runtime/broker cases use doubles except separate user-supplied live evidence.
+Schemas and complete local examples: schemas/ and fixtures/valid/. Static map reference: config/reference-segments.dev.json. Code: adapters/condense/{app,worker,match_worker,score_worker,decision_worker}.py, core/{matching,scoring,routing,contracts}.py, sim/{publish,jobs}.py, api/{main,kafka_source,ops}.py, web/, mobile/, shared/. Current local suite: 119 passing tests with FastAPI installed (the API tests are skipped without it); runtime/broker cases use doubles except separate user-supplied live evidence.
 
 ## Important operations
 
@@ -57,6 +75,6 @@ Schemas and complete local examples: schemas/ and fixtures/valid/. Static map re
 
 ## Remaining work
 
-Fetch latest RQI payload, build/connect frontend BFF and map using final scores/matched positions, preserve run isolation and expiry. Full confounders, session timeout, wall-clock scoring emission heartbeat, watermarks, late revisions, durable checkpoints/outbox, health, stretches/hazards, route decisions and broad load/crash proofs remain incomplete. Do not promise those on the dashboard.
+Deploy the Phase 2 `decide` stage and the frontends (see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)); choose the BFF host and check broker reachability from it; fetch the latest RQI payload. Still missing in the pipeline: hazard stage, vehicle health join and idle stage (Phase 3 and hazard alerts show "not deployed" or mock data). Full confounders, session timeout, wall-clock scoring emission heartbeat, watermarks, late revisions, durable checkpoints/outbox, health, stretches/hazards, route decisions and broad load/crash proofs remain incomplete. Do not promise those on the dashboard.
 
-Suggested AI prompt: "Read docs/TOPICS_AND_FRONTEND.md, docs/TEAM_HANDOFF.md, docs/SCORING_RUNBOOK.md and docs/CONFIGURE26_BUILD_SPEC.md. Build a read-side BFF/dashboard for the current scores and matched positions. Keep all inference in Condense, separate simulation runs, use schema paths and revisions, preserve unknown/stale values, and never expose Kafka secrets in the browser."
+Suggested AI prompt (deployment): "Read docs/FRONTEND_DEPLOYMENT_HANDOFF.md, docs/FRONTEND.md, docs/DECISIONS_RUNBOOK.md and docs/TEAM_HANDOFF.md. Help me deploy web/ and mobile/ to Vercel and host the BFF as a long-running HTTPS service. Keep all inference in Condense, never ask for or accept credentials, do not change core/, adapters/, config/, schemas/ or the root Dockerfile, and say what is unverified instead of guessing."

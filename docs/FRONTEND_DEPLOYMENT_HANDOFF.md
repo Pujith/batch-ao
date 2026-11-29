@@ -1,6 +1,6 @@
 # Frontend deployment handoff (Vercel)
 
-Written 29 November 2026 (IST) for the teammate who will deploy the web dashboard and the driver PWA, working with ChatGPT. Read this file first, then [FRONTEND.md](FRONTEND.md). Everything here describes the repository as it is; items marked **unverified** have not been tested anywhere.
+Written 29 November 2026 (IST) for the teammate who will deploy the web dashboard and the driver PWA, working with ChatGPT. Read this file first, then [FRONTEND.md](FRONTEND.md); the Phase 2 pipeline stage is in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and the overall picture in [TEAM_HANDOFF.md](TEAM_HANDOFF.md). Everything here describes the repository as it is; items marked **unverified** have not been tested anywhere.
 
 ## 1. What you are deploying
 
@@ -13,6 +13,15 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The two frontends only read the BFF; the BFF only reads two Kafka topics. Do not move any processing into the apps or the BFF.
 
 State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; it needs two new topics and a Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+
+### Status by phase
+
+| Phase | UI (web and mobile) | Real data today | Remaining |
+| --- | --- | --- | --- |
+| 1: road quality, hazards | Done | Yes (RQI, vehicles, truth, BFF health), checked live once | Hazard stage (no hazard zones or driver warning), PWA offline test |
+| 2: routes, deliveries, alerts | Done | Not yet: `decide` stage built and tested, not deployed | Create two topics, deploy the stage, set `KAFKA_DECISIONS_TOPIC` ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
+| 3: health, maintenance, idle | Done | No (mock only) | Pipeline health-join, maintenance and idle stages |
+| Deployment | Docs, config and untested BFF Dockerfile | None | Choose BFF host, Vercel projects, broker reachability and TLS question, checklist |
 
 ## 2. Rules before you start (important)
 
@@ -92,7 +101,7 @@ Runtime environment (set in the host's secret manager, never in the image or rep
 
 ## 5. Order of work
 
-1. Confirm the BFF host and clear gate 1 and 2 above (ask the Kafka owner).
+1. Confirm the BFF host and clear gate 1 and 2 above (ask the Kafka owner). Phase 2 real data also needs the `decide` stage deployed by the workspace owner (separate from this task, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); until then the Phase 2 views show "not deployed" in Kafka mode.
 2. Deploy the BFF there; check `/healthz` and `/api/metrics`.
 3. Create the `web` Vercel project with `VITE_API_BASE` set; deploy; add its origin to `BFF_CORS_ORIGINS`; redeploy the BFF.
 4. Repeat for `mobile`.
@@ -123,6 +132,7 @@ curl -s https://<bff-host>/healthz                      # expect "kafka_connecte
 curl -s https://<bff-host>/api/metrics | head -c 600    # meta.kafka.applied counts should grow; dropped should stay empty
 curl -s -D - -o /dev/null -H 'Origin: https://<web-origin>' https://<bff-host>/api/metrics | grep -i access-control
 curl -s -m 5 -N https://<bff-host>/api/stream | head -3 # expect "event: snapshot"
+curl -s https://<bff-host>/api/jobs | head -c 400        # "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
 ```
 
 In a browser, open the dashboard and the driver app and confirm:

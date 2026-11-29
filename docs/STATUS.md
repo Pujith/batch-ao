@@ -2,6 +2,17 @@
 
 Current topic/frontend reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Team starting point: [TEAM_HANDOFF.md](TEAM_HANDOFF.md).
 
+## Latest: frontend and Phase 2 (29 November 2026)
+
+| Area | State |
+| --- | --- |
+| Web dashboard and driver PWA (Phases 1 to 3 UI) | Built, typecheck and build pass, checked in a browser against mock data, a file replay of real output and the live topics. No automated frontend tests; PWA offline mode and service worker untested; no hosted deployment yet |
+| BFF (`api/`) | Mock, Kafka and replay sources; reads live RQI and matched positions read-only; verified against the live broker once |
+| Phase 1 data | Real end to end (observed run `e2e-phase1`). Hazard stage missing |
+| Phase 2 stage (`decide`) | Code, contracts, simulator jobs, BFF support, 119 tests passing. **Not deployed**; two topics and a Condense deployment pending: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
+| Phase 3 data | Mock only (no health or idle stage); truth versus detected and BFF health are real |
+| Frontend deployment | Vercel for the two apps, long-running host for the BFF (undecided); gates in [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) |
+
 ## Live, user-supplied evidence
 
 All four roles are deployed/running: normalize, match, passes, rqi. Current bindings are raw positions -> canonical normalized -> matched-scoring -> road-evidence-v2 -> rqi-segments; simulator also writes traffic/clock evidence into evidence-v2 and source lifecycle into sim-control.
@@ -16,7 +27,7 @@ All four roles are deployed/running: normalize, match, passes, rqi. Current bind
 | RQI role reconstruction | Nine prior evidence records replayed with zero republished output |
 | Fresh scorer progress | 25 new evidence inputs -> 51 score updates/reevaluations; not 51 independent votes |
 
-Latest numeric RQI payload and frontend delivery remain unverified. Scoring outputs are proposed heuristics on synthetic geometry, not real-road accuracy or physical roughness proof. Worker image source SHAs and full runtime env inventory not independently inspected. Guidance version is 0.0.7; new repository commits do not imply automatic deployment.
+Latest numeric RQI payload was read through the BFF (HW_SLOW poor with three vehicles, confidence 0.16, RQI 0 = maximum proposed speed penalty) and displayed in the dashboard; it was not fetched in the broker UI. Scoring outputs are proposed heuristics on synthetic geometry, not real-road accuracy or physical roughness proof. Worker image source SHAs and full runtime env inventory not independently inspected. Guidance version is 0.0.7; new repository commits do not imply automatic deployment.
 
 ## Implemented locally and committed
 
@@ -30,9 +41,9 @@ Replay requires complete uncompacted offset-zero history, fixed layout and at mo
 
 ## Next
 
-1. Fetch highest-revision live HW_SLOW RQI JSON, including support/confidence/freshness.
-2. Frontend BFF consumes rqi-segments and positions-matched-scoring; serve truth-free static geometry. No new topic or core inference outside Condense.
-3. Verify effective retention, topic/workspace counts and bounded demo operation; final integration/demo recording.
-4. Later: full confounders, stop zones/timeouts, revisions/watermarks, durable recovery, stretches/hazards, routes/health/SLA stages.
+1. Deploy the Phase 2 `decide` stage (two new topics, one Transform) and set `KAFKA_DECISIONS_TOPIC` on the BFF; prove it live.
+2. Choose the BFF host, check broker reachability from it (the link is SASL_PLAINTEXT), deploy the two Vercel projects, run the handoff checklist.
+3. Verify effective retention, topic/workspace counts (ten-topic ceiling) and bounded demo operation; final integration/demo recording.
+4. Later: hazard stage, health join and idle stages (Phase 3 on real data), full confounders, stop zones/timeouts, revisions/watermarks, durable recovery, stretches.
 
 The accepted build specification remains unchanged; it describes intended scope beyond today's implemented slice.

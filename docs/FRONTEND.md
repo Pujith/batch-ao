@@ -12,6 +12,14 @@ Updated 29 November 2026 (IST). Covers `web/` (fleet manager dashboard), `mobile
 
 **Data reality.** Phase 1 (RQI, matched positions, truth view, BFF health) runs on real pipeline output. **Phase 2 (routes, deliveries, delivery alerts) is real once the `decide` stage is deployed** ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)): set `KAFKA_DECISIONS_TOPIC` and the BFF serves its route costs, SLA status and alerts; without it, Kafka mode answers `available: false` and the apps say "stage not deployed". Phase 3 (health, maintenance, idle) has no pipeline stage yet, so the BFF serves it from **invented fixtures in mock mode only** (`api/ops.py`, labelled mock) and answers `available: false` in Kafka mode. The hazard stage does not exist either; the unified alert feed holds delivery alerts only in Kafka mode. When a real stage appears it replaces the matching function in `api/ops.py` and the UI stays as is. There is no login or authorization, no dark mode, no web push and no map tiles by decision. Hazard and alert stages do not exist in the pipeline, so the apps show them as "not deployed" rather than as zero.
 
+### Status by phase
+
+| Phase | UI built | Real data | Remaining |
+| --- | --- | --- | --- |
+| 1 | Yes, both apps | Yes, verified live once | Hazard stage, PWA offline test |
+| 2 | Yes, both apps | After the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set | Deploy that stage ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
+| 3 | Yes, both apps | Mock only (truth and BFF health are real) | Health, maintenance and idle pipeline stages |
+
 ## Repository layout
 
 ```text
