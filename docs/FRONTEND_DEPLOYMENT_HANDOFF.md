@@ -8,11 +8,11 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 | --- | --- | --- | --- |
 | Fleet manager dashboard | `web/` | Static site (React + TypeScript + Vite) | Vercel project 1 |
 | Driver app (PWA) | `mobile/` | Static site (same stack, installable) | Vercel project 2 |
-| BFF (REST + Server-Sent Events) | `api/` | Long-running Python service | **Not Vercel**, see section 4 |
+| BFF (REST + Server-Sent Events) | `api/` | FastAPI Vercel Function in mock mode; Kafka mode needs an external reader and durable read model | Vercel project 3 for mock mode |
 
-The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The two frontends only read the BFF; the BFF only reads two Kafka topics. Do not move any processing into the apps or the BFF.
+The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The frontends read the BFF. Mock mode serves labelled synthetic fixtures; Kafka mode reads processed topics and needs the external-reader architecture described below. Do not move pipeline processing into the apps or the BFF.
 
-State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; it needs two new topics and a Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; it needs two new topics and a Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. The repository now has unverified Vercel configuration for the mock API; no hosted build or deployment has been tested. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
 
 ### Status by phase
 
@@ -55,114 +55,108 @@ Notes:
 6. Preview deployments get different URLs. The BFF only accepts origins listed in `BFF_CORS_ORIGINS`, so previews will show connection errors unless their exact origin is added. Prefer testing on the production domains.
 7. Do not proxy the API through Vercel rewrites for the stream. The SSE connection is long-lived and proxies can cut it (the client does reconnect, but this was not tested on Vercel). Calling the BFF origin directly with CORS is the tested design.
 
-## 4. Where the BFF must run
+## 4. Deploy the mock API to Vercel
 
-Vercel Functions are short-lived and stateless. The BFF is a long-running Kafka consumer that holds its state in memory, streams SSE, and must run as **one instance**. It therefore cannot be a Vercel Function. Run it as a container (or process) on a host that:
+Vercel supports FastAPI through its Python runtime. The API project uses the repository root so its entrypoint can import shared packages and read the bundled config/scenario files.
 
-- stays running all the time (no sleep-on-idle plan: a restart replays the topics and takes time, and sleeping hosts drop the stream);
-- gives a public HTTPS URL and keeps SSE connections open (allow long responses; the client reconnects automatically after a drop);
-- can reach the Kafka brokers (see the gates below);
-- provides a secret store for the Kafka variables.
+Create a third Vercel project from this repository:
 
-Use any container host the team has access to. Which one is **an open decision** (Condense is not being used for hosting, see section 7).
+| Setting | Value |
+| --- | --- |
+| Root Directory | repository root (`.`) |
+| Framework Preset | FastAPI (auto-detected) |
+| Python version | 3.12 |
+| Environment variable | `BFF_SOURCE=mock` |
+| Environment variable | `BFF_CORS_ORIGINS=https://<web-production-origin>` |
 
-Build the image from the repository root (the file is **untested**: Docker was not available when it was written):
+`pyproject.toml` declares the `api.main:app` entrypoint and runtime dependencies; root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Set `BFF_CORS_ORIGINS` to the exact deployed web origin, with no trailing slash. Add the mobile origin too if it will call this API. Preview URLs need their own allowed origin if previews are to work.
+
+For the `web` project, set `VITE_API_BASE` to this API project's HTTPS origin (no trailing slash), for Production and Preview as appropriate, then redeploy the frontend. Keep the setting public; it must not contain credentials.
+
+The existing `/api/stream` emits snapshots every two seconds and the frontend reconnects when a stream closes. Vercel Functions have a maximum duration, so this is a reconnecting stream, not a permanent process. Confirm the stream and reconnection behavior on a deployment; if the plan's function duration is too short, switch the frontend to polling or a dedicated streaming service.
+
+## 5. Kafka mode is a later architecture step
+
+Do **not** deploy the current `BFF_SOURCE=kafka` process on Vercel unchanged. Its FastAPI lifespan starts a background Kafka consumer and its `Store` keeps state only in process memory. Vercel can run multiple short-lived function instances; that does not provide a single, continuously running consumer or shared projection.
+
+For Kafka-backed Vercel API responses, run a separate always-on Kafka reader on a host that can reach the broker, and have it maintain a durable read model. Refactor the Vercel API to read that projection rather than starting `KafkaReader` or using the in-memory `Store`. Choose the read-model database and provision the always-on reader before enabling Kafka mode.
+
+Before any service connects to a self-hosted broker from the cloud:
+
+When the Kafka-backed reader is built, it needs these settings (from the earlier BFF design): `BFF_SOURCE=kafka`, `KAFKA_TOPIC_PREFIX=batch-ao_`, `KAFKA_RQI_TOPIC=batch-ao_-rqi-segments`, `KAFKA_MATCHED_TOPIC=batch-ao_-positions-matched-scoring`, and `KAFKA_DECISIONS_TOPIC=batch-ao_-job-decisions` once the Phase 2 `decide` stage is deployed ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); leave that unset before then. Connection and credential variables stay on the reader host only.
+
+1. Verify the bootstrap endpoint **and every advertised broker address** are routable from the reader host.
+2. Do not expose a plaintext Kafka listener to the public internet. Require TLS (`SASL_SSL`), authentication and read-only topic ACLs. The current documented `SASL_PLAINTEXT` setup is not appropriate for an untrusted public network.
+3. Restrict access with a firewall and private networking or stable egress allowlisting where available. Vercel Static IPs are paid and provide egress IPs, not a private connection to an arbitrary home network. Secure Compute/private networking has separate plan and network requirements.
+4. Keep Kafka credentials only in the reader host's secret manager. The Vercel mock API does not need Kafka credentials.
+
+The existing container image remains an option for a future Kafka-backed BFF hosted outside Vercel; build it from repository root:
 
 ```sh
 docker build -f api/Dockerfile -t batch-ao-bff .
 docker run -p 8000:8000 --env-file <your private env file> batch-ao-bff
 ```
 
-It uses `api/Dockerfile.dockerignore` instead of the root allow-list. Without Docker the same service runs with:
+Its Docker build has not yet been verified.
+
+Phase 2 real data also needs the `decide` stage deployed by the workspace owner (separate from this task, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); until then the Phase 2 views show "not deployed" in Kafka mode.
+
+### Kafka-hosted deployment gates
+
+1. **Broker reachability (unverified).** The brokers were reached from a development laptop and the Condense IDE, but not from the intended always-on host. Test from that host using the Kafka owner's approved read-only procedure.
+2. **Retention.** Topics may expire before the reader rebuilds its projection. Verify retention and ensure the read model's recovery strategy matches it; see [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).
+3. **Fresh data.** The scenario is finite. Vehicles disappear from the "live" list 120 scenario seconds after their last position. To see a live demo, someone must run the publisher (see [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md)) with `KAFKA_EVIDENCE_TOPIC=batch-ao_-road-evidence-v2`.
+
+## 6. Order of work
+
+1. Deploy the mock API Vercel project and check `/healthz`, `/api/meta` and `/api/metrics`.
+2. Create the `web` Vercel project with `VITE_API_BASE` set to the API's HTTPS origin.
+3. Add the exact web origin to the API project's `BFF_CORS_ORIGINS` and redeploy the API.
+4. Verify REST, CORS and the reconnecting SSE stream using the checklist below.
+5. Repeat for `mobile` if it is in scope.
+6. Treat Kafka mode as a separate follow-up: select a durable read model, run the always-on reader on the other host, then change the API to read that projection.
+
+## 7. Verification checklist
+
+After deploying the **mock API** (replace the host):
 
 ```sh
-BFF_SOURCE=kafka uv run --no-project --python 3.12 --with-requirements requirements.txt --with-requirements api/requirements.txt uvicorn api.main:app --host 0.0.0.0 --port 8000
+curl -s https://<api-host>/healthz
+curl -s https://<api-host>/api/meta
+curl -s https://<api-host>/api/metrics
+curl -s -D - -o /dev/null -H 'Origin: https://<web-origin>' https://<api-host>/api/metrics
+curl -s -m 10 -N https://<api-host>/api/stream
+curl -s https://<api-host>/api/jobs | head -c 400   # mock mode returns fixtures; in Kafka mode "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
 ```
 
-Runtime environment (set in the host's secret manager, never in the image or repository). Ask the Kafka owner for the values:
+Confirm `/healthz` reports `source: mock`, the CORS response allows only the configured site origin, and `/api/stream` returns repeated `snapshot` events before the request ends or reconnects. In a browser, open the dashboard and confirm:
 
-| Variable | Value |
-| --- | --- |
-| `BFF_SOURCE` | `kafka` |
-| `BFF_CORS_ORIGINS` | the two exact Vercel origins, comma separated, for example `https://web-x.vercel.app,https://mobile-x.vercel.app` (no trailing slash, no wildcard) |
-| `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` | assigned connection settings (client spelling `SCRAM-SHA-512`) |
-| `KAFKA_TOPIC_PREFIX` | `batch-ao_` |
-| `KAFKA_RQI_TOPIC` | `batch-ao_-rqi-segments` |
-| `KAFKA_MATCHED_TOPIC` | `batch-ao_-positions-matched-scoring` |
-| `KAFKA_CONSUMER_GROUP` | `batch-ao_-dashboard-v1` (a label only; the BFF never commits offsets) |
-| `KAFKA_DECISIONS_TOPIC` | `batch-ao_-job-decisions` once the Phase 2 `decide` stage is deployed ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); leave unset before that |
-
-### Gates to clear before the BFF can work from a hosted environment
-
-1. **Broker reachability (unverified).** The brokers were reached from a development laptop and the Condense IDE. Nobody has shown they accept connections from an external cloud host. Test from the target host before building anything else, with the read-only check in section 6.
-2. **Unencrypted link.** The connection uses `SASL_PLAINTEXT`, so credentials and data cross the network unencrypted. Ask the organizers or the Kafka owner whether a TLS listener (`SASL_SSL`) exists and whether access is limited by IP. Do not expose the link beyond what the owner approves. The hackathon rules say the cluster is for hackathon use only, with no sensitive data, no guarantees, and possible throttling.
-3. **Retention.** Topics default to 30 minutes unless extended. The BFF rebuilds from retained history; with short retention the dashboard may show unknown until a fresh run is published. See [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).
-4. **Fresh data.** The scenario is finite. Vehicles disappear from the "live" list 120 scenario seconds after their last position. To see a live demo, someone must run the publisher (see [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md)) with `KAFKA_EVIDENCE_TOPIC=batch-ao_-road-evidence-v2`.
-
-## 5. Order of work
-
-1. Confirm the BFF host and clear gate 1 and 2 above (ask the Kafka owner). Phase 2 real data also needs the `decide` stage deployed by the workspace owner (separate from this task, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)); until then the Phase 2 views show "not deployed" in Kafka mode.
-2. Deploy the BFF there; check `/healthz` and `/api/metrics`.
-3. Create the `web` Vercel project with `VITE_API_BASE` set; deploy; add its origin to `BFF_CORS_ORIGINS`; redeploy the BFF.
-4. Repeat for `mobile`.
-5. Run the checklist below.
-
-## 6. Verification checklist
-
-Read-only broker check (run by the person who holds the credentials, in their own terminal; prints topic names and offsets only):
-
-```sh
-uv run --no-project --python 3.12 --with-requirements requirements.txt python - <<'PY'
-import os
-from confluent_kafka import Consumer, TopicPartition
-from adapters.condense.kafka_config import connection_settings
-c = Consumer({**connection_settings(os.environ), 'group.id': 'batch-ao_-dashboard-v1', 'enable.auto.commit': False})
-md = c.list_topics(timeout=15)
-for t in sorted(md.topics):
-    if t.startswith('batch-ao_'):
-        print(t, [(p, *c.get_watermark_offsets(TopicPartition(t, p), timeout=10)) for p in sorted(md.topics[t].partitions)])
-c.close()
-PY
-```
-
-After deployment (replace the host):
-
-```sh
-curl -s https://<bff-host>/healthz                      # expect "kafka_connected": true
-curl -s https://<bff-host>/api/metrics | head -c 600    # meta.kafka.applied counts should grow; dropped should stay empty
-curl -s -D - -o /dev/null -H 'Origin: https://<web-origin>' https://<bff-host>/api/metrics | grep -i access-control
-curl -s -m 5 -N https://<bff-host>/api/stream | head -3 # expect "event: snapshot"
-curl -s https://<bff-host>/api/jobs | head -c 400        # "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
-```
-
-In a browser, open the dashboard and the driver app and confirm:
-
-- the source chip reads "Synthetic scenario via Kafka" (not "Mock data");
-- HW_SLOW shows poor, HW_RECOVERY good, HW_APPROACH unknown, after a fresh publisher run;
-- the hazard, delivery, maintenance and idle tiles say "not deployed", not zero (Kafka mode);
-- stopping the BFF turns the stream chip to "Reconnecting" within about 10 seconds, with a banner, and restarting it recovers;
+- the source chip clearly labels the content as synthetic mock data;
+- REST panels load and the stream reconnects after Vercel closes the bounded function response;
 - the driver page installs as an app and shows the offline banner when the network is off (**the PWA offline state and service worker have not been tested yet**).
 
-## 7. Decision: frontends on Vercel, not Condense
+Kafka connectivity and projection recovery are **not** verified by this mock deployment. Once the always-on reader is configured, run the broker checks from that reader host using the Kafka owner's approved read-only procedure; do not put broker credentials in Vercel's mock API.
+
+## 8. Decision: frontends on Vercel, not Condense
 
 The team decided to deploy the frontends with Vercel and not to test Condense as a frontend host. A throwaway branch `condense-hosting-test` was pushed to the shared repository for that idea; it is unused and must not be merged. Delete it when convenient (`git push origin --delete condense-hosting-test`, a decision for the repository owner). Condense stays the place where the pipeline runs.
 
-## 8. Known issues and gaps
+## 9. Known issues and gaps
 
 - **Decision needed for the demo:** with `BFF_SOURCE=kafka` only Phase 1 is real and Phases 2 and 3 are empty by design. With `BFF_SOURCE=mock` everything shows but nothing is real, and the apps say so. Do not mix the two without labelling; ask the team which one the demo uses.
 
 - No automated frontend tests; only manual browser checks and `tsc -b` and `vite build`.
 - The BFF Dockerfile and the render pass of the Hallmark lint have never been run.
-- The BFF is a single in-memory instance with no database; a restart replays the topics.
+- Kafka mode still uses a single in-memory instance with no database; it must not be enabled on Vercel until the durable projection/reader architecture is implemented.
 - Mock-mode data (`BFF_SOURCE=mock`, the default) is invented fixtures and must not be shown as results; its "evidence N min ago" never advances.
 - Stopping the mock or Kafka BFF with a normal kill can hang while streams are open; use a force kill locally.
 - Untracked/optional files created along the way: `skills-lock.json` and `.claude/` (Hallmark design skill, third-party, MIT). Decide whether to commit them or ignore them.
 - Phase 2 and 3 features are not built (see [FRONTEND.md](FRONTEND.md)).
 
-## 9. Rollback
+## 10. Rollback
 
-Vercel: promote the previous deployment in the project's Deployments list. BFF: redeploy the previous image or commit; it keeps no state, and no Kafka offsets are committed, so rollback needs no data repair. Nothing in this work writes to Kafka.
+Vercel: promote the previous deployment in the project's Deployments list. Mock mode keeps no state. Kafka bridge rollback and read-model recovery need to be defined before that architecture is deployed.
 
-## 10. Suggested starting prompt for ChatGPT
+## 11. Suggested starting prompt for ChatGPT
 
-"I am deploying a React/Vite dashboard (`web/`), a React/Vite PWA (`mobile/`) and a FastAPI BFF (`api/`) from one repository. Read `docs/FRONTEND_DEPLOYMENT_HANDOFF.md`, `docs/FRONTEND.md`, `DESIGN.md` and `docs/TOPICS_AND_FRONTEND.md`. Help me create the two Vercel projects, host the BFF as a long-running container with HTTPS, and verify the checklist. Do not ask for or accept credentials. Do not change `core/`, `adapters/`, `config/`, `schemas/` or the root Dockerfile. State what is unverified instead of guessing."
+"I am deploying a React/Vite dashboard (`web/`), a React/Vite PWA (`mobile/`) and a FastAPI BFF (`api/`) from one repository. Read `docs/FRONTEND_DEPLOYMENT_HANDOFF.md`, `docs/FRONTEND.md`, `DESIGN.md` and `docs/TOPICS_AND_FRONTEND.md`. Deploy the web app and mock-mode FastAPI function to Vercel, then plan Kafka mode around an always-on reader and durable projection. Do not ask for or accept credentials. State what is unverified instead of guessing."
