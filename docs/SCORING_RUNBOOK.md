@@ -8,6 +8,10 @@ Production parameter values in `config/scoring.json` are null. Both workers requ
 
 Observed local synthetic check: 1,108 positions -> nine pass observations (three per road segment). HW_SLOW has three independent vehicles, observed approach references near 90 km/h, moving speeds near 25 km/h, ratios near 0.28 and high observed coverage. With explicit low-density synthetic traffic, the proposed speed-only RQI is 0 / poor. HW_APPROACH stays unknown: no preceding journey reference. No missing traffic, reference or health value is filled with a healthy zero.
 
+## Topic budget
+
+Six active topics total: raw positions, normalized positions, matched positions, sim-control, road-evidence and rqi-segments. Evidence combines pass/traffic/control types in one topic. If all six earlier test topics remain, adding the three below makes nine physical team topics, leaving one under the assumed ten-topic cap. Count any extra teammate-created topics before provisioning. See [CONNECTOR_BUDGET.md](CONNECTOR_BUDGET.md); the saved rules confirm ten connectors, while the topic ceiling is user-reported and awaits organizer confirmation.
+
 ## Deploy in this order
 
 Publish the updated shared image as the next unused version. No normalizer rebuild/redeployment is necessary for scoring. The existing matcher can continue its current image; only its output binding may need changing to a fresh retained matched topic.

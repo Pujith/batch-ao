@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — explicit topic-cap audit
+
+- User flags possible maximum ten topics. Added explicit six-active-topic scoring inventory; if all six prior screenshot topics remain, three new topics yield nine physical team topics. No separate traffic/pass/state topics are required. Consumer groups do not add topics. Topic cap remains user-reported, separate from saved ten-connector rule. Updated scoring/budget guides; no code, broker or deployment changes and no tests needed for this documentation-only clarification.
+
+
 ## 29 November 2026 — pass and RQI demo increment
 
 - User authorized implementation, focused checking and commit/push under the deadline. Added strict pass/RQI schemas, samples, proposed/null parameter profiles, pure candidate-excluding pass builder and cross-vehicle speed-only scorer, replay adapters and new image roles. Simulator optionally emits explicit closed-world traffic upper bounds and copies controls to a single evidence log; no quality truth enters inference. Templates now satisfy the under-45-character description limit.
