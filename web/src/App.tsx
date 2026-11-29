@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isDemo } from '@shared/api'
+import { hazardName, humanize, idTitle, segmentName, vehicleName } from '@shared/names'
 import { ageLabel, CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
 import type { Alert, Hazard, Segment } from '@shared/types'
 import { DeliveriesPanel, highlightFor, PipelinePanel, RoutesPanel, useJobsForMap, VehiclesPanel } from './panels'
@@ -9,8 +10,8 @@ import { useFleetData, type Load } from './useFleetData'
 
 type Tab = 'segments' | 'hazards' | 'routes' | 'deliveries' | 'vehicles' | 'alerts'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'segments', label: 'Road segments' },
-  { id: 'hazards', label: 'Hazard zones' },
+  { id: 'segments', label: 'Roads' },
+  { id: 'hazards', label: 'Hazards' },
   { id: 'routes', label: 'Routes' },
   { id: 'deliveries', label: 'Deliveries' },
   { id: 'vehicles', label: 'Vehicles' },
@@ -153,12 +154,12 @@ const ClassKey = ({ c, stale }: { c: Segment['rqi']['class']; stale?: boolean })
 
 const TILE_HELP: Record<string, string> = {
   'Vehicles live': 'Trucks that sent a position recently.',
-  'Poor segments': 'Road segments currently classed Poor, backed by fresh evidence.',
-  'Active hazard zones': 'Poor stretches flagged to warn approaching trucks.',
+  'Poor roads': 'Roads currently rated Poor, based on recent trucks.',
+  'Active hazards': 'Poor stretches flagged to warn approaching trucks.',
   'Deliveries at risk': 'Deliveries predicted to miss, or already past, their time window.',
   'Maintenance alerts': 'Vehicles that need servicing, from health data.',
   'Idle vehicles': 'Vehicles idling longer than the allowed time.',
-  'Stale segments': 'Segments whose evidence has expired. They are not assumed repaired.',
+  'Out-of-date roads': 'Roads with no recent truck data. They are not assumed repaired.',
 }
 
 function Tiles({ d }: { d: ReturnType<typeof useFleetData> }) {
@@ -167,12 +168,12 @@ function Tiles({ d }: { d: ReturnType<typeof useFleetData> }) {
   const off = (cap: string, what: string) => (caps?.[cap] === false ? `${what} stage not deployed` : undefined)
   const items: [string, string | number | null, string, string?][] = [
     ['Vehicles live', d.streamed ? d.vehicles.length : null, 'vehicles'],
-    ['Poor segments', m?.poor_segments ?? null, 'fresh evidence'],
-    ['Active hazard zones', m?.active_hazards ?? null, 'zones', off('hazards', 'hazard')],
+    ['Poor roads', m?.poor_segments ?? null, 'from recent trucks'],
+    ['Active hazards', m?.active_hazards ?? null, 'hazards', off('hazards', 'hazard')],
     ['Deliveries at risk', m?.deliveries_at_risk ?? null, 'at risk or late', off('jobs', 'delivery')],
     ['Maintenance alerts', m?.maintenance_alerts ?? null, 'vehicles', off('health', 'health')],
     ['Idle vehicles', m?.idle_vehicles ?? null, 'excess idle', off('idle', 'idle')],
-    ['Stale segments', m?.stale_segments ?? null, 'evidence expired'],
+    ['Out-of-date roads', m?.stale_segments ?? null, 'no recent data'],
   ]
   return (
     <section className="tiles" aria-label="Summary" data-tour="tiles">
@@ -196,13 +197,13 @@ function SegmentTable({ segs, nowIso, selected, onSelect }: { segs: Segment[]; n
   return (
     <table className="table">
       <thead>
-        <tr><th>Segment</th><th>Quality</th><th className="r">RQI</th><th>Evidence</th></tr>
+        <tr><th>Road</th><th>Quality</th><th className="r">Score</th><th>Last seen</th></tr>
       </thead>
       <tbody>
         {rows.map((s) => (
           <tr key={s.segment_id} className={selected === s.segment_id ? 'sel' : undefined}>
             <td>
-              <button className="link" onClick={() => onSelect(s.segment_id)} aria-pressed={selected === s.segment_id}>{s.segment_id}</button>
+              <button className="link" onClick={() => onSelect(s.segment_id)} aria-pressed={selected === s.segment_id} title={idTitle(s.segment_id)}>{segmentName(s.segment_id)}</button>
               <span className="sub">{s.road_type}{s.route_only ? ', route only' : ''}, {s.length_km.toFixed(1)} km</span>
             </td>
             <td><ClassKey c={s.rqi.class} stale={s.rqi.freshness === 'stale'} />{CLASS_LABEL[s.rqi.class]}{s.rqi.freshness === 'stale' ? ', stale' : ''}</td>
@@ -219,30 +220,30 @@ function SegmentDetail({ s, nowIso, hazard, onClose }: { s: Segment; nowIso: str
   const r = s.rqi
   const e = r.evidence
   const rows: [string, string][] = [
-    ['Class', `${CLASS_LABEL[r.class]}${r.freshness !== 'fresh' ? `, ${r.freshness}` : ''}`],
-    ['RQI', r.rqi === null ? 'no data (unknown or stale)' : `${r.rqi} of 100`],
-    ['Confidence', r.confidence === null ? 'no data' : `${Math.round(r.confidence * 100)} % (heuristic, not a probability)`],
-    ['Last evidence', `${fmtTime(r.last_evidence_at)}, ${ageLabel(r.last_evidence_at, nowIso)}`],
-    ['Last observed class', r.last_observed_class ? `${CLASS_LABEL[r.last_observed_class]}${r.last_observed_rqi !== null ? ` at RQI ${r.last_observed_rqi}` : ''}` : 'none'],
-    ['Vehicles, passes', `${e.n_vehicles} vehicles, ${e.n_passes} passes`],
-    ['Speed ratio', e.speed_drop_ratio === null ? 'no data' : `${e.speed_drop_ratio.toFixed(2)} of own journey speed`],
-    ['Baseline', e.baseline_kmh === null ? 'no data' : `${e.baseline_kmh.toFixed(1)} km/h`],
-    ['Traffic density', e.density === null ? 'no data' : `${e.density.toFixed(1)} vehicles per km`],
-    ['Length', `${s.length_km.toFixed(2)} km, ${s.direction_id}`],
+    ['Quality', `${CLASS_LABEL[r.class]}${r.freshness !== 'fresh' ? `, ${r.freshness === 'stale' ? 'out of date' : r.freshness}` : ''}`],
+    ['Road score', r.rqi === null ? 'no data (unknown or out of date)' : `${r.rqi} of 100`],
+    ['Confidence', r.confidence === null ? 'no data' : `${Math.round(r.confidence * 100)} % (an estimate)`],
+    ['Last seen', `${fmtTime(r.last_evidence_at)}, ${ageLabel(r.last_evidence_at, nowIso)}`],
+    ['Last known quality', r.last_observed_class ? `${CLASS_LABEL[r.last_observed_class]}${r.last_observed_rqi !== null ? `, score ${r.last_observed_rqi}` : ''}` : 'none'],
+    ['Trucks seen', `${e.n_vehicles} trucks, ${e.n_passes} passes`],
+    ['Speed vs normal', e.speed_drop_ratio === null ? 'no data' : `${Math.round(e.speed_drop_ratio * 100)} % of the trucks' own usual speed`],
+    ['Normal speed', e.baseline_kmh === null ? 'no data' : `${e.baseline_kmh.toFixed(1)} km/h`],
+    ['Traffic', e.density === null ? 'no data' : `${e.density.toFixed(1)} vehicles per km`],
+    ['Length', `${s.length_km.toFixed(2)} km, heading ${s.direction_id}`],
   ]
   return (
-    <section className="entry" aria-label={`Segment ${s.segment_id}`}>
+    <section className="entry" aria-label={segmentName(s.segment_id)}>
       <header className="entry-head">
-        <h3>{s.segment_id}</h3>
+        <h3 title={idTitle(s.segment_id)}>{segmentName(s.segment_id)}</h3>
         <button className="btn" onClick={onClose}>Close</button>
       </header>
-      <p className="why">{r.reason}</p>
+      <p className="why">{humanize(r.reason)}</p>
       <dl className="grid">
         {rows.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>))}
       </dl>
-      {r.freshness === 'stale' && <p className="note">Evidence expired. Silence does not mean the road was repaired, so the last observed class is kept for reference only.</p>}
-      {hazard && <p className="note">Hazard zone {hazard.geofence_id}, episode {hazard.hazard_episode_id}: {hazard.status}.</p>}
-      <p className="sub">Algorithm {r.algo_version}. Thresholds are proposed, not validated.</p>
+      {r.freshness === 'stale' && <p className="note">No recent truck data. That does not mean the road was repaired, so the last known quality is shown for reference only.</p>}
+      {hazard && <p className="note">{hazardName(hazard.geofence_id)}: {hazard.status === 'stale' ? 'out of date' : hazard.status}.</p>}
+      <p className="sub">Scoring version {r.algo_version}. Thresholds are proposed, not validated.</p>
     </section>
   )
 }
@@ -253,14 +254,14 @@ function HazardList({ hazards, nowIso, onSelect }: { hazards: Hazard[]; nowIso: 
       {hazards.map((h) => (
         <li key={h.geofence_id}>
           <div className="row-head">
-            <button className="link" onClick={() => onSelect(h.segments[0])}>{h.geofence_id}</button>
+            <button className="link" onClick={() => onSelect(h.segments[0])} title={idTitle(h.geofence_id)}>{hazardName(h.geofence_id)}</button>
             <span className={`chip chip-${h.status}`}>{h.status}</span>
           </div>
-          <p className="sub">{h.segments.join(', ')}, {fmtMetres(h.length_m)}, {h.direction_id}. Evidence {ageLabel(h.last_evidence_at, nowIso)}, {h.freshness}.</p>
+          <p className="sub">{h.segments.map(segmentName).join(', ')}, {fmtMetres(h.length_m)}, heading {h.direction_id}. Last seen {ageLabel(h.last_evidence_at, nowIso)}{h.freshness === 'stale' ? ', out of date' : ''}.</p>
           {h.status === 'active' && (
-            <p className="sub">{h.approaching.length === 0 ? 'No vehicle approaching.' : 'Approaching: ' + h.approaching.map((a) => `${a.asset_id} in ${fmtMetres(a.distance_to_hazard_m)}`).join(', ')}</p>
+            <p className="sub">{h.approaching.length === 0 ? 'No vehicle approaching.' : 'Approaching: ' + h.approaching.map((a) => `${vehicleName(a.asset_id)} in ${fmtMetres(a.distance_to_hazard_m)}`).join(', ')}</p>
           )}
-          {h.status === 'stale' && <p className="sub">Expired evidence. Not shown as cleared.</p>}
+          {h.status === 'stale' && <p className="sub">Out-of-date data. Not shown as cleared.</p>}
         </li>
       ))}
     </ul>
@@ -276,14 +277,14 @@ function AlertFeed({ alerts, nowIso }: { alerts: Alert[]; nowIso: string }) {
       {alerts.map((a) => (
         <li key={a.alert_id}>
           <div className="row-head">
-            <strong>{a.asset_id}</strong>
+            <strong title={idTitle(a.asset_id)}>{vehicleName(a.asset_id)}</strong>
             <span className={`chip chip-${a.severity}`}>{a.severity}</span>
           </div>
-          <p><span className="sub">{ALERT_LABEL[a.alert_type]}.</span> {a.message}</p>
+          <p><span className="sub">{ALERT_LABEL[a.alert_type]}.</span> {humanize(a.message)}</p>
           {a.alert_type === 'hazard_ahead' && (
-            <p className="sub">Route distance {a.distance_to_hazard_m !== null ? fmtMetres(a.distance_to_hazard_m) : 'no data'}, {a.direction_id}. Evidence {ageLabel(a.last_evidence_at, nowIso)}.</p>
+            <p className="sub">{a.distance_to_hazard_m !== null ? `${fmtMetres(a.distance_to_hazard_m)} ahead` : 'Distance unknown'}, heading {a.direction_id}. Last seen {ageLabel(a.last_evidence_at, nowIso)}.</p>
           )}
-          {a.suggestion && <p className="note">{a.suggestion}</p>}
+          {a.suggestion && <p className="note">{humanize(a.suggestion)}</p>}
         </li>
       ))}
     </ul>
@@ -377,7 +378,7 @@ export default function App() {
               </>
             )}
             {tab === 'hazards' && d.meta?.capabilities?.hazards === false && (
-              <p className="state"><strong>Hazard zones are coming soon.</strong> That part of the pipeline is not switched on yet. Poor roads are already shown on the map and in Road segments. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Road segments</button></p>
+              <p className="state"><strong>Hazards are coming soon.</strong> That part of the pipeline is not switched on yet. Poor roads are already shown on the map and in Roads. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Roads</button></p>
             )}
             {tab === 'hazards' && d.meta?.capabilities?.hazards !== false && (
               <Region load={d.hazards} empty={(h) => h.length === 0}>
@@ -388,7 +389,7 @@ export default function App() {
             {tab === 'deliveries' && <DeliveriesPanel onOpen={(j) => setHash({ tab: 'routes', job: j, route: null })} />}
             {tab === 'vehicles' && <VehiclesPanel asset={asset} onSelect={(id) => setHash({ asset: id })} />}
             {tab === 'alerts' && d.meta?.capabilities?.alerts === false && (
-              <p className="state"><strong>Alerts are coming soon.</strong> That part of the pipeline is not switched on yet. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Road segments</button></p>
+              <p className="state"><strong>Alerts are coming soon.</strong> That part of the pipeline is not switched on yet. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Roads</button></p>
             )}
             {tab === 'alerts' && d.meta?.capabilities?.alerts !== false && <AlertFeed alerts={d.alerts} nowIso={nowIso} />}
           </div>

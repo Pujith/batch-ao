@@ -10,7 +10,7 @@ const STEPS: Step[] = [
   { title: 'Welcome', text: 'A 30-second look at what you can do here. You can skip it at any time.' },
   { target: 'tiles', title: 'The fleet at a glance', text: 'These tiles sum up the fleet right now: trucks live, poor roads and deliveries at risk.' },
   { target: 'map', title: 'The road map', text: 'Each road is coloured from good to poor. Click a road to see why.' },
-  { target: 'tabs', title: 'More detail', text: 'Use the tabs for road segments, routes, deliveries and alerts.' },
+  { target: 'tabs', title: 'More detail', text: 'Use the tabs for roads, hazards, routes, deliveries and alerts.' },
 ]
 
 const CARD_W = 320

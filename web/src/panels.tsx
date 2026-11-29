@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { api } from '@shared/api'
 import { CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
+import { humanize, idTitle, jobName, routeName, segmentName, vehicleName } from '@shared/names'
 import type { Health, IdleRow, Job, MaintenanceVehicle, RouteOption } from '@shared/types'
 import { useRest, type Load } from './useFleetData'
 
@@ -31,16 +32,16 @@ function RouteTable({ job, route, onRoute }: { job: Job; route: string | null; o
   const shown = job.routes.find((r) => r.route_id === route) ?? job.routes.find((r) => r.route_id === best) ?? job.routes[0]
   return (
     <>
-      <p className="why">{job.reason_summary}</p>
+      <p className="why">{humanize(job.reason_summary)}</p>
       <table className="table">
         <thead>
-          <tr><th>Route</th><th className="r">ETA</th><th className="r">Distance</th><th className="r">Fuel</th><th className="r">Poor road</th><th>Arrival</th></tr>
+          <tr><th>Route</th><th className="r">ETA</th><th className="r">Distance</th><th className="r">Fuel</th><th className="r">Poor road</th><th>On time?</th></tr>
         </thead>
         <tbody>
           {job.routes.map((r) => (
             <tr key={r.route_id} className={shown?.route_id === r.route_id ? 'sel' : undefined}>
               <td>
-                <button className="link" onClick={() => onRoute(r.route_id)} aria-pressed={shown?.route_id === r.route_id}>{r.route_id}</button>
+                <button className="link" onClick={() => onRoute(r.route_id)} aria-pressed={shown?.route_id === r.route_id} title={idTitle(r.route_id)}>{routeName(r.route_id)}</button>
                 <span className="sub">{r.route_id === best ? 'Recommended' : r.route_id === job.planned_route_id ? 'Planned' : 'Alternative'}</span>
               </td>
               <td className="r num">{r.eta_min.toFixed(1)} min</td>
@@ -52,31 +53,33 @@ function RouteTable({ job, route, onRoute }: { job: Job; route: string | null; o
           ))}
         </tbody>
       </table>
-      {shown && <RouteDetail r={shown} recommended={shown.route_id === best} version={job.scoring_version} />}
+      {shown && <RouteDetail r={shown} recommended={shown.route_id === best} />}
     </>
   )
 }
 
-function RouteDetail({ r, recommended, version }: { r: RouteOption; recommended: boolean; version: string }) {
+const COST_PART: Record<string, string> = { eta: 'travel time', fuel: 'fuel', wear: 'wear', road_quality: 'road quality', sla: 'deadline' }
+
+function RouteDetail({ r, recommended }: { r: RouteOption; recommended: boolean }) {
   const rows: [string, string][] = [
-    ['Wear estimate', `${r.wear_est.toFixed(3)} ${r.wear_unit.replace(/_/g, ' ')}`],
-    ['Road penalty', `${r.road_penalty_km.toFixed(2)} km weighted`],
-    ['Unknown road', `${r.unknown_distance_km.toFixed(1)} km`],
-    ['Worst class on route', CLASS_LABEL[r.min_segment_class]],
-    ['Evidence confidence', r.confidence === null ? 'no data' : `${Math.round(r.confidence * 100)} % (lowest leg, heuristic)`],
-    ['Total cost', `${r.total_cost.toFixed(3)} (dimensionless, ${version})`],
+    ['Brake wear', `${r.wear_est.toFixed(3)} (${r.wear_unit.replace(/_pct$/, ' %').replace(/_/g, ' ')})`],
+    ['Bad-road penalty', `${r.road_penalty_km.toFixed(2)} km, weighted by road quality`],
+    ['Road not yet rated', `${r.unknown_distance_km.toFixed(1)} km`],
+    ['Worst road on route', CLASS_LABEL[r.min_segment_class]],
+    ['Confidence', r.confidence === null ? 'no data' : `${Math.round(r.confidence * 100)} % (weakest section, an estimate)`],
+    ['Total cost', `${r.total_cost.toFixed(3)} (lower is better)`],
   ]
   return (
-    <section className="entry" aria-label={`Route ${r.route_id}`}>
-      <header className="entry-head"><h3>{r.route_id}{recommended ? ', recommended' : ''}</h3></header>
+    <section className="entry" aria-label={routeName(r.route_id)}>
+      <header className="entry-head"><h3 title={idTitle(r.route_id)}>{routeName(r.route_id)}{recommended ? ' (recommended)' : ''}</h3></header>
       <ul className="legs">
         {r.legs.map((l) => (
-          <li key={l.segment_id}><span className={`key key-${l.class}`} aria-hidden="true" />{l.segment_id}<span className="sub">{CLASS_LABEL[l.class]}</span><span className="num r">{fmtMetres(l.length_m)}</span></li>
+          <li key={l.segment_id}><span className={`key key-${l.class}`} aria-hidden="true" /><span title={idTitle(l.segment_id)}>{segmentName(l.segment_id)}</span><span className="sub">{CLASS_LABEL[l.class]}</span><span className="num r">{fmtMetres(l.length_m)}</span></li>
         ))}
       </ul>
       <dl className="grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
-      <p className="sub">Cost parts: {Object.entries(r.normalized_cost_components).map(([k, v]) => `${k.replace('_', ' ')} ${v.toFixed(3)}`).join(', ')}.</p>
-      <p className="sub">Assumptions: {r.assumptions.join('; ')}.</p>
+      <p className="sub">Cost made up of: {Object.entries(r.normalized_cost_components).map(([k, v]) => `${COST_PART[k] ?? k.replace('_', ' ')} ${v.toFixed(3)}`).join(', ')}.</p>
+      <p className="sub">Assumptions: {humanize(r.assumptions.join('; '))}.</p>
     </section>
   )
 }
@@ -88,18 +91,18 @@ export function RoutesPanel({ active, job, route, onSelect }: {
   return (
     <Gate load={load}>
       {(d) => {
-        if (d.jobs.length === 0) return <p className="state">No active delivery jobs.</p>
+        if (d.jobs.length === 0) return <p className="state"><strong>No deliveries right now.</strong> Active deliveries and their route options appear here.</p>
         const cur = d.jobs.find((j) => j.job_id === job) ?? d.jobs[0]
         return (
           <>
             <div className="seg" role="group" aria-label="Delivery job">
               {d.jobs.map((j) => (
-                <button key={j.job_id} className="seg-btn" aria-pressed={cur.job_id === j.job_id} onClick={() => onSelect(j.job_id, null)}>{j.job_id}</button>
+                <button key={j.job_id} className="seg-btn" aria-pressed={cur.job_id === j.job_id} onClick={() => onSelect(j.job_id, null)} title={idTitle(j.job_id)}>{jobName(j.job_id)}</button>
               ))}
             </div>
-            <p className="sub">{cur.asset_id}, stop {cur.current_stop_sequence} of {cur.total_stops}, window ends {fmtTime(cur.delivery_window_end)}.</p>
+            <p className="sub">{vehicleName(cur.asset_id)}, stop {cur.current_stop_sequence} of {cur.total_stops}, window ends {fmtTime(cur.delivery_window_end)}.</p>
             {cur.status === 'completed' || cur.routes.length === 0
-              ? <p className="state">{cur.reason_summary}</p>
+              ? <p className="state">{humanize(cur.reason_summary)}</p>
               : <RouteTable job={cur} route={route} onRoute={(r) => onSelect(cur.job_id, r)} />}
           </>
         )
@@ -125,15 +128,15 @@ export function DeliveriesPanel({ onOpen }: { onOpen: (job: string) => void }) {
   const load = useRest(api.jobs, 5000)
   return (
     <Gate load={load}>
-      {(d) => d.jobs.length === 0 ? <p className="state">No active delivery jobs.</p> : (
+      {(d) => d.jobs.length === 0 ? <p className="state"><strong>No deliveries right now.</strong> Active deliveries appear here with their status.</p> : (
         <ul className="list">
           {[...d.jobs].sort((a, b) => ['late', 'at_risk', 'on_track', 'unknown'].indexOf(a.sla_status) - ['late', 'at_risk', 'on_track', 'unknown'].indexOf(b.sla_status)).map((j) => (
             <li key={j.job_id}>
-              <div className="row-head"><button className="link" onClick={() => onOpen(j.job_id)}>{j.job_id}, {j.asset_id}</button><JobSla j={j} /></div>
+              <div className="row-head"><button className="link" onClick={() => onOpen(j.job_id)} title={idTitle(j.job_id)}>{jobName(j.job_id)} · {vehicleName(j.asset_id)}</button><JobSla j={j} /></div>
               <p className="sub">Stop {j.current_stop_sequence} of {j.total_stops}, {j.delivery_priority} priority, {j.cargo_sensitivity} cargo.</p>
-              <p className="sub num">Window ends {fmtTime(j.delivery_window_end)}, {j.status === 'completed' ? 'arrived' : 'projected arrival'} {fmtTime(j.projected_arrival)}.</p>
+              <p className="sub num">Window ends {fmtTime(j.delivery_window_end)}, {j.status === 'completed' ? 'arrived' : 'expected arrival'} {fmtTime(j.projected_arrival)}.</p>
               {j.sla_status === 'late' && <p>{j.status === 'completed' ? 'Arrived' : 'Late by'} {(j.delay_estimate_s / 60).toFixed(1)} min{j.status === 'completed' ? ' after the window ended' : ''}.</p>}
-              {j.suggestion && <p className="note">{j.suggestion}</p>}
+              {j.suggestion && <p className="note">{humanize(j.suggestion)}</p>}
             </li>
           ))}
         </ul>
@@ -157,11 +160,11 @@ function HealthDetail({ id, onClose }: { id: string; onClose: () => void }) {
         ]
         const w = h.wear
         return (
-          <section className="entry" aria-label={`Vehicle ${h.asset_id}`}>
-            <header className="entry-head"><h3>{h.asset_id}</h3><button className="btn" onClick={onClose}>Close</button></header>
-            {h.breaches.length > 0 && <p className="note">Over limit: {h.breaches.map((b) => `${b.label.toLowerCase()} ${b.value} C (${b.level})`).join(', ')}.</p>}
+          <section className="entry" aria-label={vehicleName(h.asset_id)}>
+            <header className="entry-head"><h3 title={idTitle(h.asset_id)}>{vehicleName(h.asset_id)}</h3><button className="btn" onClick={onClose}>Close</button></header>
+            {h.breaches.length > 0 && <p className="note">Needs attention: {h.breaches.map((b) => `${b.label.toLowerCase()} ${b.value} C (${b.level})`).join(', ')}.</p>}
             <dl className="grid">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
-            <p className="sub">Wear per km by road class ({w.unit.replace(/_/g, ' ')}): {Object.entries(w.per_km_by_road_class).map(([c, v]) => `${c} ${v}`).join(', ')}. About {w.km_on_poor_road} km driven on poor road. {w.attribution}.</p>
+            <p className="sub">Wear per km by road quality ({w.unit.replace(/_pct$/, ' %').replace(/_/g, ' ')}): {Object.entries(w.per_km_by_road_class).map(([c, v]) => `${c} ${v}`).join(', ')}. About {w.km_on_poor_road} km driven on poor road. {humanize(w.attribution)}.</p>
           </section>
         )
       }}
@@ -179,11 +182,11 @@ export function VehiclesPanel({ asset, onSelect }: { asset: string | null; onSel
       <Gate load={maint}>
         {(d) => (
           <table className="table">
-            <thead><tr><th>Vehicle</th><th>Status</th><th>Over limit</th><th>Fault codes</th></tr></thead>
+            <thead><tr><th>Vehicle</th><th>Status</th><th>Needs attention</th><th>Fault codes</th></tr></thead>
             <tbody>
               {d.vehicles.map((v: MaintenanceVehicle) => (
                 <tr key={v.asset_id} className={asset === v.asset_id ? 'sel' : undefined}>
-                  <td><button className="link" onClick={() => onSelect(v.asset_id)} aria-pressed={asset === v.asset_id}>{v.asset_id}</button></td>
+                  <td><button className="link" onClick={() => onSelect(v.asset_id)} aria-pressed={asset === v.asset_id} title={idTitle(v.asset_id)}>{vehicleName(v.asset_id)}</button></td>
                   <td><Status s={v.status} /></td>
                   <td className="sub">{v.breaches.length ? v.breaches.map((b) => b.label.toLowerCase()).join(', ') : 'none'}</td>
                   <td className="sub num">{v.dtc.length ? v.dtc.join(', ') : 'none'}</td>
@@ -198,11 +201,11 @@ export function VehiclesPanel({ asset, onSelect }: { asset: string | null; onSel
         {(d) => (
           <>
             <table className="table">
-              <thead><tr><th>Vehicle</th><th className="r">Idle</th><th className="r">Excess</th><th className="r">Fuel wasted</th></tr></thead>
+              <thead><tr><th>Vehicle</th><th className="r">Idle</th><th className="r">Over allowance</th><th className="r">Fuel wasted</th></tr></thead>
               <tbody>
                 {d.rows.map((r: IdleRow) => (
                   <tr key={r.asset_id}>
-                    <td>{r.asset_id}<span className="sub">{r.status === 'excess' ? 'Excess idle' : 'Within allowance'}</span></td>
+                    <td title={idTitle(r.asset_id)}>{vehicleName(r.asset_id)}<span className="sub">{r.status === 'excess' ? 'Idling too long' : 'Within allowance'}</span></td>
                     <td className="r num">{Math.round(r.idle_s / 60)} min</td>
                     <td className="r num">{Math.round(r.excess_idle_s / 60)} min</td>
                     <td className="r num">{r.fuel_waste_l.toFixed(2)} L</td>
@@ -210,7 +213,7 @@ export function VehiclesPanel({ asset, onSelect }: { asset: string | null; onSel
                 ))}
               </tbody>
             </table>
-            <p className="sub">Expected idle is time at a planned stop. Total fuel wasted {d.total_fuel_waste_l?.toFixed(2)} L. {d.note}</p>
+            <p className="sub">Expected idle is time at a planned stop. Total fuel wasted {d.total_fuel_waste_l?.toFixed(2)} L. {humanize(d.note)}</p>
           </>
         )}
       </Gate>

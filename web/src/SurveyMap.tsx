@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { makeProjector, type LatLon } from '@shared/geo'
 import type { Hazard, Segment, Vehicle } from '@shared/types'
+import { segmentName, segmentShortName, vehicleName } from '@shared/names'
 
 const W = 1000
 const H = 440
@@ -79,7 +80,7 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
       className="map"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="Survey sheet of the road network with road quality, hazard zones and vehicles"
+      aria-label="Road map with road quality, hazards and vehicles"
     >
       <rect width={W} height={H} fill="var(--color-sheet)" />
       <g fill="none" stroke="var(--color-grid)" strokeWidth="1">
@@ -101,7 +102,7 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
             <rect x={x} y={y} width={w} height={hh} rx="18"
               fill={active ? 'var(--color-accent-soft)' : 'none'} fillOpacity="0.55"
               stroke="var(--color-ink)" strokeWidth="1.5" strokeDasharray={active ? '8 6' : '2 7'} />
-            <text x={x + 10} y={y - 8} className="map-label">{active ? 'Hazard zone, active' : 'Hazard zone, stale'}</text>
+            <text x={x + 10} y={y - 8} className="map-label">{active ? 'Hazard, active' : 'Hazard, out of date'}</text>
           </g>
         )
       })}
@@ -113,7 +114,7 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
         const isSel = selected === s.segment_id
         return (
           <g key={s.segment_id} className="road" tabIndex={0} role="button"
-            aria-label={`${s.segment_id}, ${s.rqi.class} road, ${s.rqi.freshness}`}
+            aria-label={`${segmentName(s.segment_id)}, ${s.rqi.class} road, ${s.rqi.freshness}`}
             aria-pressed={isSel}
             onClick={() => onSelect(s.segment_id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(s.segment_id) } }}>
@@ -122,7 +123,7 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
             <path d={d} stroke="transparent" strokeWidth="26" fill="none" />
             <path d={d} stroke={st.under} strokeWidth={st.width + 8} fill="none" strokeLinecap="round" />
             <path d={d} stroke={st.stroke} strokeWidth={st.width} fill="none" strokeDasharray={st.dash} strokeLinecap={st.cap ?? 'butt'} />
-            <text x={proj.x(mid[1])} y={proj.y(mid[0]) + 28} textAnchor="middle" className="map-label">{s.segment_id}</text>
+            <text x={proj.x(mid[1])} y={proj.y(mid[0]) + 28} textAnchor="middle" className="map-label">{segmentShortName(s.segment_id)}</text>
           </g>
         )
       })}
@@ -134,9 +135,9 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
             {v.asset_class === 'heavy'
               ? <circle r="8" fill="var(--color-ink)" stroke="var(--color-sheet)" strokeWidth="2" />
               : <rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="var(--color-ink)" stroke="var(--color-sheet)" strokeWidth="2" />}
-            <g transform={`translate(${x > W - 130 ? -(v.asset_id.length * 7.4 + 24) : 12} -12)`}>
-              <rect width={v.asset_id.length * 7.4 + 12} height="20" rx="4" fill="var(--color-ink)" />
-              <text x="6" y="14" className="pin-tag">{v.asset_id}</text>
+            <g transform={`translate(${x > W - 130 ? -(vehicleName(v.asset_id).length * 7.4 + 24) : 12} -12)`}>
+              <rect width={vehicleName(v.asset_id).length * 7.4 + 12} height="20" rx="4" fill="var(--color-ink)" />
+              <text x="6" y="14" className="pin-tag">{vehicleName(v.asset_id)}</text>
             </g>
           </g>
         )
