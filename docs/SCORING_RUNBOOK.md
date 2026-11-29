@@ -14,7 +14,7 @@ Six active topics total: raw positions, normalized positions, matched positions,
 
 ## Deploy in this order
 
-Publish the updated shared image as the next unused version. No normalizer rebuild/redeployment is necessary for scoring. The existing matcher can continue its current image; only its output binding may need changing to a fresh retained matched topic.
+Publish the updated shared image as the next unused version. The repository Dockerfile now installs pinned requirements using the organizer-provided HTTPS mirror by default, with a 60-second timeout. This is separate from configuring pip in the IDE terminal. Optional build argument ROAD_QI_PIP_INDEX_URL overrides the index for another build environment; TLS verification remains enabled and dependency pins are unchanged. Pull the Dockerfile fix before retrying a PyPI-timeout build. No normalizer rebuild/redeployment is necessary for scoring. The existing matcher can continue its current image; only its output binding may need changing to a fresh retained matched topic.
 
 1. Verify topic budget/permissions and retention **before** starting. These workers reconstruct from offset zero, just like matching. Existing matched-v2 may already have expired early records. Reusing it is allowed only if every partition's first available offset is zero; otherwise provision a fresh retained matched topic. Never bypass the history guard/reset group offsets to hide missing data.
 2. For an unambiguous fresh scoring setup, provision:

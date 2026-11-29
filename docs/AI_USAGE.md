@@ -1,5 +1,11 @@
 # AI assistance disclosure
 
+## 29 November 2026 — Docker build uses organizer package mirror
+
+- User build logs show repeated pypi.org timeouts before a misleading no-matching-distribution summary for the unchanged confluent-kafka pin. Updated Dockerfile install to use organizer-provided HTTPS Tsinghua mirror, configurable through ROAD_QI_PIP_INDEX_URL, timeout 60/retries 3. Dependency pins and TLS verification unchanged. IDE pip settings alone do not affect Docker build steps.
+- Checked Dockerfile diff and confirmed pinned Kafka version in the existing local environment. Local Docker daemon remains unavailable; successful Condense rebuild is still to verify. Updated scoring runbook; no worker runtime/configuration changes performed.
+
+
 ## 29 November 2026 — explicit topic-cap audit
 
 - User flags possible maximum ten topics. Added explicit six-active-topic scoring inventory; if all six prior screenshot topics remain, three new topics yield nine physical team topics. No separate traffic/pass/state topics are required. Consumer groups do not add topics. Topic cap remains user-reported, separate from saved ten-connector rule. Updated scoring/budget guides; no code, broker or deployment changes and no tests needed for this documentation-only clarification.
