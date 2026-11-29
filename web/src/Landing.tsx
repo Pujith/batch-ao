@@ -1,4 +1,4 @@
-import { GITHUB_URL, MOBILE_APP_URL, WEB_APP_URL } from './landingConfig'
+import { GITHUB_URL, MOBILE_APP_URL, WEB_APP_URL, WEB_DEMO_URL } from './landingConfig'
 
 const FEATURES = [
   { icon: 'map', title: 'Live road map', text: 'Every road coloured good to poor.' },
@@ -27,10 +27,10 @@ function Icon({ name }: { name: (typeof FEATURES)[number]['icon'] }) {
   }
 }
 
-function Cta({ href, children, primary }: { href: string; children: string; primary?: boolean }) {
-  const external = /^https?:/.test(href)
+function Cta({ href, children, primary, demo }: { href: string; children: string; primary?: boolean; demo?: boolean }) {
+  const external = /^https?:/.test(href) && new URL(href).origin !== window.location.origin
   return (
-    <a className={`lp-btn${primary ? ' lp-btn-primary' : ''}`} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+    <a className={`lp-btn${primary ? ' lp-btn-primary' : ''}${demo ? ' lp-btn-demo' : ''}`} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
       {children}
     </a>
   )
@@ -44,7 +44,7 @@ export function Landing() {
         <div className="lp-nav-links">
           <a href="#features" onClick={jump}>Features</a>
           <a href="#how" onClick={jump}>How it works</a>
-          <a href="#try" onClick={jump}>Try it</a>
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
         </div>
       </nav>
 
@@ -55,10 +55,9 @@ export function Landing() {
           <p className="lp-lead">Batch-AO scores roads from how trucks slow down, then warns drivers and flags risky deliveries.</p>
           <div className="lp-ctas">
             <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
-            {MOBILE_APP_URL && <Cta href={MOBILE_APP_URL}>Open Driver App</Cta>}
-            <Cta href={GITHUB_URL}>View on GitHub</Cta>
+            {MOBILE_APP_URL && <Cta href={MOBILE_APP_URL} primary>Open Driver App</Cta>}
+            <Cta href={WEB_DEMO_URL} demo>Try Web Demo</Cta>
           </div>
-          <p className="lp-note">Runs on synthetic demo data.</p>
         </div>
         <figure className="lp-hero-shot">
           <img src="/landing/web-dashboard.png" alt="Fleet manager dashboard: road map coloured by quality, summary tiles and a list of road segments." width={1440} height={900} />
@@ -98,13 +97,16 @@ export function Landing() {
             <img src="/landing/web-dashboard.png" alt="Fleet manager dashboard on a desktop screen." loading="lazy" width={1440} height={900} />
             <h3>Fleet manager</h3>
             <p>Map, routes, deliveries and alerts. Built for the desk.</p>
-            <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
+            <div className="lp-app-ctas">
+              <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
+              <Cta href={WEB_DEMO_URL} demo>Try Web Demo</Cta>
+            </div>
           </article>
           <article className="lp-app lp-app-phone">
             <img src="/landing/driver-app.png" alt="Driver app on a phone showing a bad road warning and the road ahead." loading="lazy" width={390} height={844} />
             <h3>Driver app</h3>
             <p>One simple screen with warnings. Installs like an app.</p>
-            {MOBILE_APP_URL ? <Cta href={MOBILE_APP_URL}>Open Driver App</Cta> : <span className="lp-soon">Link not configured</span>}
+            {MOBILE_APP_URL ? <Cta href={MOBILE_APP_URL} primary>Open Driver App</Cta> : <span className="lp-soon">Link not configured</span>}
           </article>
         </div>
       </section>
@@ -115,7 +117,7 @@ export function Landing() {
       </section>
 
       <footer className="lp-footer lp-wrap">
-        <span>Batch-AO · synthetic data only</span>
+        <span>Batch-AO</span>
         <span className="lp-footer-links">
           <a href={WEB_APP_URL}>Web app</a>
           {MOBILE_APP_URL && <a href={MOBILE_APP_URL}>Driver app</a>}

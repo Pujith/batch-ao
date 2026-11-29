@@ -13,13 +13,16 @@
 .lp-hero h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); max-width: 14ch; }
 .lp-lead { margin-top: var(--space-md); font-size: var(--text-lg); line-height: 1.4; color: var(--color-ink-2); max-width: 40ch; }
 .lp-ctas { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-lg); }
-.lp-note { margin-top: var(--space-sm); font-size: var(--text-xs); color: var(--color-muted); }
 .lp-hero-shot { margin: 0; border: 1px solid var(--color-ink); border-radius: var(--radius-card); box-shadow: var(--shadow-lift); overflow: hidden; background: var(--color-sheet); }
 
 .lp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); font-weight: 500; text-decoration: none; transition: background var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
 .lp-btn:hover { background: var(--color-paper-3); }
 .lp-btn:active { transform: translateY(1px); }
 .lp-btn-primary { background: var(--color-accent); border-color: var(--color-ink); color: var(--color-accent-ink); }
+.lp-btn-demo { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-sheet); }
+.lp-btn-demo:hover { background: var(--color-ink-2); }
+.lp-app-ctas { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
+.lp-app-ctas .lp-btn { margin-top: 0; }
 .lp-btn-primary:hover { background: color-mix(in oklab, var(--color-accent) 88%, var(--color-ink)); }
 
 .lp-section { padding-block: var(--space-2xl); border-top: 2px solid var(--color-ink); }
