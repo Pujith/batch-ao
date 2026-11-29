@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — correct delivery decision time across input streams
+
+- OpenAI ChatGPT/Codex investigated user-supplied live decision payloads and 1,014 skipped evaluations. Corrected routing to use each vehicle observation's time for ETA and arrival, prevent RQI from advancing vehicle time, and exclude future road scores from earlier evaluations.
+- Added regressions for RQI arriving first and a different vehicle arriving ahead. All 27 routing and decision-worker tests passed in the local Python environment. Condense rollout and a fresh live run remain owner steps.
+
 ## 29 November 2026 — delivery time-window pipeline walkthrough
 
 - Tool used was OpenAI ChatGPT/Codex. Reviewed the decisions worker, routing engine, job fixtures, frontend contracts and deployment handoff. Expanded DECISIONS_RUNBOOK with the delivery pipeline, exact SLA thresholds, job windows, API mapping and demo sequence. Added links from both frontend documents.

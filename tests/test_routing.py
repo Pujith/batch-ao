@@ -241,6 +241,37 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(closed[1]['payload']['status'], 'cleared')
         self.assertEqual(pl.handle(done, NOW), [])
 
+    def test_future_rqi_does_not_skip_positions_or_inflate_arrival(self):
+        pl = planner(JOBS)
+        # Reproduce the broker ordering: the final score arrives before the
+        # position stream catches up. The road score must not move vehicle time.
+        future = deepcopy(self.rqi[-1])
+        future['event_time'] = utc_text(START + timedelta(hours=1))
+        pl.handle(future, NOW)
+        positions = [m for m in self.matched if m['asset_id'] == 'TRUCK_001']
+        outputs = self.run_all(pl, positions)
+        routes = [o for o in outputs if o['event_type'] == 'route_costs']
+        self.assertGreater(len(routes), 10)
+        final = next(o for o in routes if o['payload']['job']['status'] == 'completed')
+        arrival = next(m for m in positions if m['payload']['segment_id'] == 'HW_RECOVERY'
+                       and pl.lengths[('HW_RECOVERY', 'east')] - m['payload']['along_segment_m'] <= 30)
+        self.assertEqual(final['payload']['sla']['projected_arrival'], arrival['event_time'])
+        delay = (dt(arrival['event_time']) - dt(final['payload']['sla']['window_end'])).total_seconds()
+        self.assertEqual(final['payload']['sla']['delay_estimate_s'], round(max(0, delay)))
+        self.assertEqual(pl.counts['no_current_position'], 0)
+        self.assertIsNone(pl._observed(RUN, future['segment_id'], future['direction_id'], START))
+
+    def test_other_vehicle_clock_does_not_change_arrival(self):
+        pl = planner(JOBS)
+        ahead = deepcopy(self.first['TRUCK_003'])
+        ahead['event_time'] = ahead['timestamp'] = utc_text(START + timedelta(hours=1))
+        pl.handle(ahead, NOW)
+        outputs = self.run_all(pl, [m for m in self.matched if m['asset_id'] == 'TRUCK_001'])
+        final = next(o for o in outputs if o['event_type'] == 'route_costs'
+                     and o['payload']['job']['status'] == 'completed')
+        self.assertLess(dt(final['event_time']), dt(ahead['event_time']))
+        self.assertEqual(pl.counts['no_current_position'], 0)
+
     def test_parameter_guards(self):
         with self.assertRaises(ValueError) as ctx:
             check_config(json.loads((ROOT / 'config/routing.json').read_text()))

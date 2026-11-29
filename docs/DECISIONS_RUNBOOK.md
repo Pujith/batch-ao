@@ -2,6 +2,14 @@
 
 Added 29 November 2026 (IST), jobs hardcoded the same day. Status: implemented and tested offline with broker doubles and a full synthetic run; **not yet deployed**. The output topic `batch-ao_-job-decisions` exists (one partition, empty at the last read-only check); the Transform below is the remaining owner step. Nothing here moves processing out of Condense: the stage is a Condense worker like the others.
 
+## Clock correction after the first live delivery run
+
+The first live run `delivery-demo-b560e2d606f7-000001` confirmed nine route snapshots and three alert events. Its JOB_9921 completed payload used 15:56:34.638Z against a 15:49:55.105Z deadline and reported a 400-second delay. Review found that the worker used the latest timestamp across its two topics for arrival, so an ahead-of-position RQI event could inflate the delay and suppress intermediate evaluations (`no_current_position`). Treat that run's timing as unverified.
+
+The corrected worker evaluates a position update at that vehicle observation's event time and completes arrival at the arrival position's event time. Road scores cannot advance the vehicle decision clock, and scores dated after an evaluation are excluded from it. Another vehicle arriving ahead on a different partition cannot stamp this vehicle's arrival. Evaluation still uses the latest stored road score rather than a full historical road-score lookup; unavailable evidence falls back to the labelled prior.
+
+Deploy a newly built image containing this correction for `road-qi-decisions`, preserving its existing environment values and one replica. Start a fresh run with a new run label after startup. Fetch that run's completed job snapshots and check arrival timestamps against matched positions. Earlier output records remain historical evidence of the previous implementation.
+
 ## Delivery time-window pipeline
 
 For this walkthrough, Phase 2 and Phase 3 are assumed deployed, as requested by the project owner. This is an operating assumption for the walkthrough. The implementation and deployment status recorded above describe the last verified state.
