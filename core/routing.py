@@ -71,14 +71,36 @@ def lengths_from(references, network):
     return out
 
 
+def build_job_event(template, routes, run_id, asset_id, trip_id, departure, event_time, now,
+                    revision=1, status='active'):
+    """A valid delivery_job envelope from a hardcoded job template. Window ends count from `departure`
+    (the vehicle's first matched position of the run), so the same inputs always give the same job."""
+    end = departure + timedelta(seconds=template['window_end_offset_s'])
+    event = {
+        'schema_version': '1.0', 'event_type': 'delivery_job', 'event_id': _id(run_id, 'job', template['job_id'], revision),
+        'sim_run_id': run_id, 'producer_id': 'road-qi-decisions-config', 'event_time': event_time, 'ingested_at': now,
+        'processed_at': now, 'revision': revision, 'asset_id': asset_id, 'trip_id': trip_id,
+        'payload': {
+            'job_id': template['job_id'], 'driver_id': template['driver_id'], 'delivery_priority': template['delivery_priority'],
+            'cargo_sensitivity': template['cargo_sensitivity'], 'status': status,
+            'current_stop_sequence': template['current_stop_sequence'], 'total_stops': template['total_stops'],
+            'remaining_dwell_before_target_s': template['remaining_dwell_before_target_s'],
+            'delivery_window_start': utc_text(end - timedelta(hours=1)), 'delivery_window_end': utc_text(end),
+            'planned_route_id': template['planned_route_id'],
+            'candidate_routes': [{'route_id': r['route_id'], 'segments': [{'segment_id': a, 'direction_id': b} for a, b in r['segments']]}
+                                 for r in routes]}}
+    return validate(event, 'delivery_job')
+
+
 def _id(*parts):
     return hashlib.sha256(':'.join(str(p) for p in parts).encode()).hexdigest()
 
 
 class RoutePlanner:
-    def __init__(self, lengths, params):
+    def __init__(self, lengths, params, jobs_config=None):
         self.lengths = lengths
         self.p = check_config(params)
+        self.jobs_config = jobs_config  # hardcoded job templates; None means jobs arrive only as delivery_job events
         self.rqi, self.pos, self.jobs = {}, {}, {}
         self.clock = {}
         self.last_eval, self.last_rev, self.alerted, self.done, self.dirty = {}, {}, {}, set(), set()
@@ -128,6 +150,7 @@ class RoutePlanner:
                 self.counts['older_position'] += 1
                 return []
             self.pos[key] = event
+            self._install_jobs(run, event, now)
             trigger = 'position'
         if not emit or trigger is None:
             return []
@@ -148,6 +171,18 @@ class RoutePlanner:
             if due:
                 out.extend(self._evaluate(jk, job, now))
         return out
+
+    def _install_jobs(self, run, position, now):
+        """Hardcoded jobs start with the vehicle's first matched position of a run (no job topic needed)."""
+        if not self.jobs_config:
+            return
+        for tpl in self.jobs_config['jobs']:
+            key = (run, tpl['job_id'])
+            if tpl['asset_id'] == position['asset_id'] and key not in self.jobs:
+                self.jobs[key] = build_job_event(tpl, self.jobs_config['routes'], run, tpl['asset_id'], position['trip_id'],
+                                                 dt(position['event_time']), position['event_time'], now)
+                self.dirty.add(key)
+                self.counts['jobs_installed'] += 1
 
     # --------------------------------------------------------------- evaluation
     @staticmethod

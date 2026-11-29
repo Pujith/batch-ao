@@ -1,13 +1,14 @@
-"""Route cost and SLA stage (role `decide`): matched positions + RQI + delivery jobs -> route_costs and alerts.
+"""Route cost and SLA stage (role `decide`): matched positions + RQI + hardcoded delivery jobs -> route_costs and alerts.
 
-Three input topics, one output topic keyed by job_id. State is rebuilt on every start by reading the retained
+Two input topics, one output topic keyed by job_id. Jobs are fixtures in config/jobs.dev.json (no job topic): each starts
+with its vehicle's first matched position of a run. State is rebuilt on every start by reading the retained
 input from the first available offset; records before the end offsets seen at start only rebuild state and
 publish nothing, so a restart never re-floods history. After that every due evaluation is published with
 delivery confirmation. No offsets are committed (nothing to resume: the state is a pure function of the
 retained input). Outputs are at least once; consumers upsert by (run, job_id) and the greatest revision, and
 revisions derive from the scenario clock, so a replay reproduces the same identities.
-Prototype limits: needs the input history inside topic retention (jobs are re-published as heartbeats by
-the simulator for this reason), one replica, ordered state is not guaranteed across topics during rebuild
+Prototype limits: needs the input history inside topic retention (a job's window counts from its vehicle's first
+matched position, so a rebuild without that position would shift it), one replica, ordered state is not guaranteed across topics during rebuild
 (the planner keeps latest-by-revision, so this only affects which evidence a first evaluation sees).
 """
 from datetime import datetime, timezone
@@ -23,7 +24,7 @@ from core.events import utc_text
 from core.routing import RoutePlanner, check_config, lengths_from
 
 LOG = logging.getLogger(__name__)
-INPUTS = ('KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC', 'KAFKA_JOBS_TOPIC')
+INPUTS = ('KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC')
 
 
 def load_parameters(env):
@@ -35,7 +36,8 @@ def load_parameters(env):
 def load_planner(env):
     refs = json.loads(files('config').joinpath('reference-segments.dev.json').read_text())
     network = json.loads(files('config').joinpath('route-network.dev.json').read_text())
-    return RoutePlanner(lengths_from(refs, network), load_parameters(env))
+    jobs = json.loads(files('config').joinpath('jobs.dev.json').read_text())  # PROPOSED fixtures, dev profile only
+    return RoutePlanner(lengths_from(refs, network), load_parameters(env), jobs)
 
 
 def topics(env):
