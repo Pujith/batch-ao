@@ -96,7 +96,7 @@ function SegmentTable({ segs, nowIso, selected, onSelect }: { segs: Segment[]; n
           <tr key={s.segment_id} className={selected === s.segment_id ? 'sel' : undefined}>
             <td>
               <button className="link" onClick={() => onSelect(s.segment_id)} aria-pressed={selected === s.segment_id}>{s.segment_id}</button>
-              <span className="sub">{s.road_type}, {s.length_km.toFixed(1)} km</span>
+              <span className="sub">{s.road_type}{s.route_only ? ', route only' : ''}, {s.length_km.toFixed(1)} km</span>
             </td>
             <td><ClassKey c={s.rqi.class} stale={s.rqi.freshness === 'stale'} />{CLASS_LABEL[s.rqi.class]}{s.rqi.freshness === 'stale' ? ', stale' : ''}</td>
             <td className="r num">{s.rqi.rqi ?? 'no data'}</td>

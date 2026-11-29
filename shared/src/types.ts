@@ -53,6 +53,7 @@ export interface Segment {
   length_m: number
   polyline: [number, number][] // [lat, lon]
   in_city: boolean
+  route_only?: boolean
   rqi: RqiRecord
 }
 
@@ -184,6 +185,7 @@ export interface RouteOption {
 
 export interface Job {
   job_id: string
+  status: 'active' | 'completed'
   asset_id: string
   driver_id: string
   delivery_priority: string

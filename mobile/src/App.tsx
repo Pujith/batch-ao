@@ -57,7 +57,16 @@ const SLA_TEXT = { on_track: 'On track', at_risk: 'At risk', late: 'Late', unkno
 
 /** D3 and D4: current delivery, projected arrival, recommended route and delay warning. */
 function DeliveryCards({ job }: { job: Job }) {
+  if (job.status === 'completed') {
+    return (
+      <section className="card" aria-label="Delivery finished">
+        <h2>Delivery {job.job_id} finished</h2>
+        <p>{job.sla_status === 'late' ? `Arrived ${(job.delay_estimate_s / 60).toFixed(1)} min after the window ended.` : 'Arrived inside the delivery window.'}</p>
+      </section>
+    )
+  }
   const rec = job.routes.find((r) => r.route_id === job.recommended_route_id) ?? job.routes[0]
+  if (!rec) return <section className="card" aria-label="Route unavailable"><h2>Delivery {job.job_id}</h2><p>{job.reason_summary}</p></section>
   const warn = job.sla_status === 'late' || job.sla_status === 'at_risk'
   return (
     <>

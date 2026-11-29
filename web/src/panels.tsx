@@ -18,6 +18,11 @@ function Gate<T extends Opt>({ load, children }: { load: Load<T>; children: (d: 
 
 const SLA_LABEL = { on_track: 'On track', at_risk: 'At risk', late: 'Late', unknown: 'Unknown' } as const
 const Sla = ({ s }: { s: keyof typeof SLA_LABEL }) => <span className={`chip chip-${s}`}>{SLA_LABEL[s]}</span>
+/** Finished jobs show their outcome instead of a forecast. */
+const JobSla = ({ j }: { j: Job }) =>
+  j.status === 'completed'
+    ? <span className={`chip chip-${j.sla_status}`}>{j.sla_status === 'late' ? 'Delivered late' : 'Delivered on time'}</span>
+    : <Sla s={j.sla_status} />
 const Status = ({ s }: { s: 'ok' | 'warning' | 'critical' }) => <span className={`chip chip-${s}`}>{s === 'ok' ? 'OK' : s}</span>
 
 // ------------------------------------------------------------------------------- routes
@@ -93,7 +98,9 @@ export function RoutesPanel({ active, job, route, onSelect }: {
               ))}
             </div>
             <p className="sub">{cur.asset_id}, stop {cur.current_stop_sequence} of {cur.total_stops}, window ends {fmtTime(cur.delivery_window_end)}.</p>
-            <RouteTable job={cur} route={route} onRoute={(r) => onSelect(cur.job_id, r)} />
+            {cur.status === 'completed' || cur.routes.length === 0
+              ? <p className="state">{cur.reason_summary}</p>
+              : <RouteTable job={cur} route={route} onRoute={(r) => onSelect(cur.job_id, r)} />}
           </>
         )
       }}
@@ -122,10 +129,10 @@ export function DeliveriesPanel({ onOpen }: { onOpen: (job: string) => void }) {
         <ul className="list">
           {[...d.jobs].sort((a, b) => ['late', 'at_risk', 'on_track', 'unknown'].indexOf(a.sla_status) - ['late', 'at_risk', 'on_track', 'unknown'].indexOf(b.sla_status)).map((j) => (
             <li key={j.job_id}>
-              <div className="row-head"><button className="link" onClick={() => onOpen(j.job_id)}>{j.job_id}, {j.asset_id}</button><Sla s={j.sla_status} /></div>
+              <div className="row-head"><button className="link" onClick={() => onOpen(j.job_id)}>{j.job_id}, {j.asset_id}</button><JobSla j={j} /></div>
               <p className="sub">Stop {j.current_stop_sequence} of {j.total_stops}, {j.delivery_priority} priority, {j.cargo_sensitivity} cargo.</p>
-              <p className="sub num">Window ends {fmtTime(j.delivery_window_end)}, projected arrival {fmtTime(j.projected_arrival)}.</p>
-              {j.sla_status === 'late' && <p>Late by {(j.delay_estimate_s / 60).toFixed(1)} min.</p>}
+              <p className="sub num">Window ends {fmtTime(j.delivery_window_end)}, {j.status === 'completed' ? 'arrived' : 'projected arrival'} {fmtTime(j.projected_arrival)}.</p>
+              {j.sla_status === 'late' && <p>{j.status === 'completed' ? 'Arrived' : 'Late by'} {(j.delay_estimate_s / 60).toFixed(1)} min{j.status === 'completed' ? ' after the window ended' : ''}.</p>}
               {j.suggestion && <p className="note">{j.suggestion}</p>}
             </li>
           ))}
