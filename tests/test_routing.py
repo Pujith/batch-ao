@@ -6,27 +6,34 @@ from pathlib import Path
 import unittest
 
 from core.contracts import validate
-from core.routing import RoutePlanner, check_config, lengths_from
+from core.events import utc_text
+from core.routing import RoutePlanner, build_job_event, check_config, dt, lengths_from
 from core.scoring import SegmentScorer
-from sim.jobs import job_event, load_jobs
 from tests import test_scoring
 
 ROOT = Path(__file__).parents[1]
 NOW = test_scoring.NOW
 START = datetime(2026, 11, 29, tzinfo=timezone.utc)
 RUN = 'score-proof'
+JOBS = json.loads((ROOT / 'config/jobs.dev.json').read_text())
+
+
+def make_job(template, first, event_time, revision=1, status='active'):
+    """A job whose window counts from the vehicle's first matched position, as the planner installs it."""
+    return build_job_event(template, JOBS['routes'], RUN, template['asset_id'], first['trip_id'], dt(first['event_time']),
+                           event_time, NOW, revision, status)
 
 
 def params():
     return json.loads((ROOT / 'config/routing.dev.json').read_text())
 
 
-def planner(**override):
+def planner(jobs_config=None, **override):
     p = params()
     p.update(override)
     refs = json.loads((ROOT / 'config/reference-segments.dev.json').read_text())
     net = json.loads((ROOT / 'config/route-network.dev.json').read_text())
-    return RoutePlanner(lengths_from(refs, net), p)
+    return RoutePlanner(lengths_from(refs, net), p, jobs_config)
 
 
 def order(events):
@@ -40,8 +47,11 @@ class RoutingTests(unittest.TestCase):
         scorer, cls.rqi = SegmentScorer(cls.refs, cls.c), []
         for e in cls.evidence:
             cls.rqi.extend(scorer.handle(e, NOW))
-        cls.cfg = load_jobs()
-        cls.jobs = [job_event(cls.cfg, j, RUN, START, START, NOW, 1) for j in cls.cfg['jobs']]
+        cls.first = {}
+        for m in cls.matched:
+            if m['payload']['match_status'] == 'matched':
+                cls.first.setdefault(m['asset_id'], m)
+        cls.jobs = [make_job(t, cls.first[t['asset_id']], utc_text(START)) for t in JOBS['jobs']]
         cls.events = order(cls.jobs + cls.rqi + cls.matched)
         cls.out = cls.run_all(planner(), cls.events)
 
@@ -90,6 +100,29 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual((final[0]['payload']['recommended_route_id'], final[0]['payload']['routes']), (None, []))
             self.assertEqual(sla['delay_estimate_s'] > 0, outcome == 'late')
             self.assertEqual(self.routes_for(job_id)[-1], final[0])  # nothing after arrival
+
+    def test_hardcoded_jobs_start_with_each_vehicle_and_match_explicit_job_events(self):
+        auto = planner(JOBS)
+        events = [e for e in self.events if e['event_type'] != 'delivery_job']  # no job events at all
+        out = self.run_all(auto, events)
+        self.assertEqual(auto.counts['jobs_installed'], 3)
+        self.assertEqual({(o['event_type'], o['job_id']) for o in out}, {(o['event_type'], o['job_id']) for o in self.out})
+        self.assertEqual([(o['event_type'], o['job_id'], o['revision'], o['payload']) for o in out],
+                         [(o['event_type'], o['job_id'], o['revision'], o['payload']) for o in self.out])
+        starts = {o['job_id']: o['payload']['job']['delivery_window_end'] for o in out if o['event_type'] == 'route_costs'}
+        for tpl in JOBS['jobs']:  # window end = the vehicle's own departure plus its offset
+            expect = dt(self.first[tpl['asset_id']]['event_time']).timestamp() + tpl['window_end_offset_s']
+            self.assertAlmostEqual(dt(starts[tpl['job_id']]).timestamp(), expect, delta=0.001)
+
+    def test_a_finished_hardcoded_job_is_not_installed_again(self):
+        auto = planner(JOBS)
+        self.run_all(auto, [e for e in self.events if e['event_type'] != 'delivery_job'])
+        before = dict(auto.counts)
+        later = deepcopy(self.matched[-1])
+        later['event_time'] = later['timestamp'] = '2026-11-29T01:00:00.000Z'
+        later['event_id'] = 'after-the-run'
+        auto.handle(later, NOW)
+        self.assertEqual(auto.counts['jobs_installed'], before['jobs_installed'])
 
     def test_loose_window_never_alerts(self):
         self.assertEqual(self.alerts_for('JOB_9922'), [])
@@ -200,7 +233,7 @@ class RoutingTests(unittest.TestCase):
             out.extend(pl.handle(e, NOW))
             if e['event_type'] == 'matched_position' and any(o['event_type'] == 'alert' and o['job_id'] == 'JOB_9921' for o in out):
                 break
-        done = job_event(self.cfg, self.cfg['jobs'][0], RUN, START, START + timedelta(seconds=60), NOW, 9, 'completed')
+        done = make_job(JOBS['jobs'][0], self.first['TRUCK_001'], utc_text(START + timedelta(seconds=60)), 9, 'completed')
         closed = pl.handle(done, NOW)
         self.assertEqual([o['event_type'] for o in closed], ['route_costs', 'alert'])
         self.assertEqual(closed[0]['payload']['job']['status'], 'completed')

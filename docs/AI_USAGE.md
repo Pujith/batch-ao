@@ -1,14 +1,24 @@
 # AI assistance disclosure
 
+## 29 November 2026 — delivery time-window pipeline walkthrough
+
+- Tool used was OpenAI ChatGPT/Codex. Reviewed the decisions worker, routing engine, job fixtures, frontend contracts and deployment handoff. Expanded DECISIONS_RUNBOOK with the delivery pipeline, exact SLA thresholds, job windows, API mapping and demo sequence. Added links from both frontend documents.
+- Phase 2 and Phase 3 deployment is a user-requested walkthrough assumption. Verified the documented paths and rules against local implementation. Application code and live deployment were not changed.
+
 ## 29 November 2026 — Phase 2 route cost and delivery SLA stage
 
-- Tool: Anthropic Claude (Claude Code). Produced `core/routing.py` (pure route cost and SLA engine), the `decide` Condense worker, three contracts (`delivery_job`, `route_costs`, `alert`) with fixtures, routing parameters and a route-only network config (all PROPOSED), synthetic job events in the simulator, BFF support for decisions, UI handling of finished and route-only items, a deployment variable template and DECISIONS_RUNBOOK.
-- Verification: unit and end-to-end tests with real offline pipeline output (replay determinism, late then arrival lifecycle, observed-speed detour choice, off-route, stopped vehicle, expired evidence, rebuild publishes nothing), worker tests with broker doubles, BFF and HTTP API tests. A read-only metadata check on the shared broker confirmed the two new topics do not exist yet. The stage has **not** been deployed or run against the broker; no processing was run outside Condense.
+- Tool: Anthropic Claude (Claude Code). Produced `core/routing.py` (pure route cost and SLA engine), the `decide` Condense worker, three contracts (`delivery_job`, `route_costs`, `alert`) with fixtures, routing parameters and a route-only network config (all PROPOSED), hardcoded synthetic jobs (`config/jobs.dev.json`, installed per run when a vehicle's first matched position arrives; an earlier simulator job-topic design was removed on the user's decision), BFF support for decisions, UI handling of finished and route-only items, a deployment variable template and DECISIONS_RUNBOOK.
+- Verification: unit and end-to-end tests with real offline pipeline output (replay determinism, late then arrival lifecycle, observed-speed detour choice, off-route, stopped vehicle, expired evidence, rebuild publishes nothing), worker tests with broker doubles, BFF and HTTP API tests. A read-only metadata check on the shared broker confirmed `job-decisions` exists and is empty. The stage has **not** been deployed or run against the broker; no processing was run outside Condense.
 
 ## 29 November 2026 — Vercel mock API deployment preparation
 
 - Tool: OpenAI Copilot SDK in VS Code. Added Vercel's FastAPI entrypoint and explicit function bundle files. Deployment logs showed Vercel installs required Python packages from `pyproject.toml`, so FastAPI/Uvicorn are declared as project dependencies rather than optional extras or root `requirements.txt` entries. Updated the deployment handoff for mock mode. Kafka mode remains deferred until an always-on reader and durable read model are available.
 - Verification: JSON and whitespace checks passed. Python and npm are unavailable in the current environment; no local test suite or Vercel deployment was run.
+
+## 29 November 2026 — hard-coded production frontend/API origins
+
+- Tool: OpenAI Copilot SDK in VS Code. Added production defaults for the deployed API base and web CORS origin so the web/API deployment works without Vercel environment variables. Existing environment variables remain optional overrides for other domains.
+- Verification: Added a focused API test for default CORS behavior. Ran repository whitespace checks; deployment still needs verification on Vercel.
 
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 

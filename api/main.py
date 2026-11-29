@@ -66,9 +66,10 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Batch-AO BFF", version="0.2.0", lifespan=lifespan)
 
-# Hosted frontends (for example on Vercel) call this API cross-origin. Allow only the origins listed in
-# BFF_CORS_ORIGINS (comma separated, exact origins, no wildcard). Unset means same-origin only.
-_origins = [o.strip().rstrip("/") for o in os.environ.get("BFF_CORS_ORIGINS", "").split(",") if o.strip()]
+# Hosted frontends call this API cross-origin. BFF_CORS_ORIGINS can override the default for previews
+# or additional apps; values are comma-separated exact origins, with no wildcard.
+_cors_origins = os.environ.get("BFF_CORS_ORIGINS") or "https://batch-ao-7khc.vercel.app"
+_origins = [o.strip().rstrip("/") for o in _cors_origins.split(",") if o.strip()]
 if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["GET"], allow_headers=["*"])
 

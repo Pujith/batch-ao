@@ -1,5 +1,7 @@
 # Frontend deployment handoff (Vercel)
 
+Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). That walkthrough assumes Phase 2 and Phase 3 are deployed at the project owner's request; the status tables below retain their last verified implementation and deployment evidence.
+
 Written 29 November 2026 (IST) for the teammate who will deploy the web dashboard and the driver PWA, working with ChatGPT. Read this file first, then [FRONTEND.md](FRONTEND.md); the Phase 2 pipeline stage is in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and the overall picture in [TEAM_HANDOFF.md](TEAM_HANDOFF.md). Everything here describes the repository as it is; items marked **unverified** have not been tested anywhere.
 
 ## 1. What you are deploying
@@ -12,14 +14,14 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 
 The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The frontends read the BFF. Mock mode serves labelled synthetic fixtures; Kafka mode reads processed topics and needs the external-reader architecture described below. Do not move pipeline processing into the apps or the BFF.
 
-State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; it needs two new topics and a Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. The repository now has unverified Vercel configuration for the mock API; no hosted build or deployment has been tested. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; the `job-decisions` topic exists and it needs one Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. The repository now has unverified Vercel configuration for the mock API; no hosted build or deployment has been tested. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
 
 ### Status by phase
 
 | Phase | UI (web and mobile) | Real data today | Remaining |
 | --- | --- | --- | --- |
 | 1: road quality, hazards | Done | Yes (RQI, vehicles, truth, BFF health), checked live once | Hazard stage (no hazard zones or driver warning), PWA offline test |
-| 2: routes, deliveries, alerts | Done | Not yet: `decide` stage built and tested, not deployed | Create two topics, deploy the stage, set `KAFKA_DECISIONS_TOPIC` ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
+| 2: routes, deliveries, alerts | Done | Not yet: `decide` stage built and tested, not deployed | Deploy the stage (one Transform), set `KAFKA_DECISIONS_TOPIC` ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
 | 3: health, maintenance, idle | Done | No (mock only) | Pipeline health-join, maintenance and idle stages |
 | Deployment | Docs, config and untested BFF Dockerfile | None | Choose BFF host, Vercel projects, broker reachability and TLS question, checklist |
 
@@ -43,12 +45,12 @@ Create two Vercel projects from the same GitHub repository, one for each folder.
 | Build Command | `npm run build` | same |
 | Output Directory | `dist` | `dist` |
 | Node.js version | 22.x | 22.x |
-| Environment variable | `VITE_API_BASE` = the BFF's public HTTPS origin | same |
+| API origin | Hard-coded production default; optional `VITE_API_BASE` override | same |
 
 Notes:
 
 1. **The apps import `../shared`.** Both need files outside their Root Directory at build time. In Project Settings under Build and Deployment, the Root Directory section has an option to include source files outside the Root Directory in the build step; keep it enabled (**unverified** against the current Vercel UI, check the exact wording). If a build fails with `Failed to resolve import "@shared/..."`, this setting is the first suspect.
-2. **`VITE_API_BASE`** is baked into the bundle at build time and is public. Use the BFF origin without a trailing slash and without a path, for example `https://bff.example.com`. Set it for Production and Preview, then redeploy; changing it requires a new build. Leave it empty locally.
+2. The web bundle defaults to the production API origin in `shared/src/api.ts`, so Production needs no `VITE_API_BASE` variable. The optional `VITE_API_BASE` override is baked into the bundle at build time and is public; use an HTTPS origin without a trailing slash or path. Leave it empty locally.
 3. **HTTPS is mandatory end to end.** The Vercel pages are HTTPS, so browsers block calls to an `http://` BFF (mixed content). The BFF must be served over HTTPS.
 4. No `vercel.json` is needed: the apps use hash and query-string state, not client-side routes. If you later add routes, add an SPA rewrite.
 5. The PWA's service worker (`mobile/public/sw.js`) is registered only in production builds and needs HTTPS, which Vercel provides. Test installability on the deployed URL: `/manifest.webmanifest` should load and the browser should offer to install. The driver is selected with `?vehicle=TRUCK_001`.
@@ -66,12 +68,11 @@ Create a third Vercel project from this repository:
 | Root Directory | repository root (`.`) |
 | Framework Preset | FastAPI (auto-detected) |
 | Python version | 3.12 |
-| Environment variable | `BFF_SOURCE=mock` |
-| Environment variable | `BFF_CORS_ORIGINS=https://<web-production-origin>` |
+| Production defaults | `BFF_SOURCE=mock`; CORS allows `https://batch-ao-7khc.vercel.app` |
 
-`pyproject.toml` declares the `api.main:app` entrypoint and the required FastAPI/Uvicorn dependencies; Vercel installs project dependencies from this manifest. `.python-version` selects Python 3.12, and root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Keep the API project's Root Directory at the repository root so these files and the `api` package are available. Leave Vercel's Install Command at its default so the Python builder installs the project dependencies. Set `BFF_CORS_ORIGINS` to the exact deployed web origin, with no trailing slash. Add the mobile origin too if it will call this API. Preview URLs need their own allowed origin if previews are to work.
+`pyproject.toml` declares the `api.main:app` entrypoint and the required FastAPI/Uvicorn dependencies; Vercel installs project dependencies from this manifest. `.python-version` selects Python 3.12, and root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Keep the API project's Root Directory at the repository root so these files and the `api` package are available. Leave Vercel's Install Command at its default so the Python builder installs the project dependencies. Production requires no environment variables: mock mode and the production web CORS origin have code defaults. Set `BFF_CORS_ORIGINS` only when adding preview or mobile origins, and set `VITE_API_BASE` only to override the hard-coded production API origin. Update the defaults in `shared/src/api.ts` and `api/main.py` if either production domain changes.
 
-For the `web` project, set `VITE_API_BASE` to this API project's HTTPS origin (no trailing slash), for Production and Preview as appropriate, then redeploy the frontend. Keep the setting public; it must not contain credentials.
+For the `web` project, no `VITE_API_BASE` setting is needed for Production; the hard-coded production origin is used automatically. Use the optional override only for a different API origin, and keep it public with no credentials.
 
 The existing `/api/stream` emits snapshots every two seconds and the frontend reconnects when a stream closes. Vercel Functions have a maximum duration, so this is a reconnecting stream, not a permanent process. Confirm the stream and reconnection behavior on a deployment; if the plan's function duration is too short, switch the frontend to polling or a dedicated streaming service.
 

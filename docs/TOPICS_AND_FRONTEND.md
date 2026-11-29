@@ -12,7 +12,7 @@ Updated 29 November 2026 (IST). This is the **current topic/binding reference**,
 
 Use `batch-ao_-road-evidence-v2` only for an optional pass/traffic diagnostics view. Raw input and simulation clock topics are not road-score feeds. The current app does not publish hazard, route-cost, SLA, health-attribution or charging-station decisions; do not invent those as live data.
 
-The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. The repository now provides a BFF in `api/` (REST and Server-Sent Events, Kafka mode reads exactly these two topics) and the apps in `web/` and `mobile/`; see [FRONTEND.md](FRONTEND.md). Hosting is the open item: frontends on Vercel, BFF on a long-running host, see [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
+The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. The repository now provides a BFF in `api/` (REST and Server-Sent Events, Kafka mode reads exactly these two topics, plus `job-decisions` when `KAFKA_DECISIONS_TOPIC` is set) and the apps in `web/` and `mobile/`; see [FRONTEND.md](FRONTEND.md). Hosting is the open item: frontends on Vercel, BFF on a long-running host, see [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
 
 ## Active topic inventory (six logical streams)
 
@@ -27,14 +27,13 @@ The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/stre
 
 Important: normalized events still have `event_type=position`, **not** `normalized_position`; that name identifies the validation schema. Event type and Kafka topic are different concepts.
 
-## Phase 2 topics: delivery decisions (new, not yet created)
+## Phase 2 topic: delivery decisions (`job-decisions` exists; jobs are hardcoded, no jobs topic)
 
 | Topic (suggested) | Writer | Reader | Event type / key | Purpose |
 | --- | --- | --- | --- | --- |
-| `batch-ao_-delivery-jobs` | simulator (`KAFKA_JOBS_TOPIC`) | `road-qi-decisions` | `delivery_job` / asset_id | Job state: window, stops, candidate routes as ordered directed segments |
 | `batch-ao_-job-decisions` | `road-qi-decisions` | BFF (`KAFKA_DECISIONS_TOPIC`) | `route_costs` and `alert` / job_id | Ranked routes with unit-labelled values, SLA status, delivery alerts |
 
-The BFF reads only `job-decisions` for Phase 2. Projection key `(sim_run_id, job_id)` with the greatest `revision` (revisions derive from the scenario clock, never compare across runs); alerts upsert by `payload.alert_id` and only `status=open` is shown. A `route_costs` whose `payload.job.status` is `completed` is the final outcome: no routes, SLA status says on time or late. Schemas: `schemas/delivery_job.json`, `schemas/route_costs.json`, `schemas/alert.json`; samples in `fixtures/valid`. Deployment and behaviour: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
+The `decide` stage reads `matched-scoring` and `rqi-segments` and takes its three synthetic jobs from `config/jobs.dev.json`, so no jobs topic exists. The BFF reads only `job-decisions` for Phase 2. Projection key `(sim_run_id, job_id)` with the greatest `revision` (revisions derive from the scenario clock, never compare across runs); alerts upsert by `payload.alert_id` and only `status=open` is shown. A `route_costs` whose `payload.job.status` is `completed` is the final outcome: no routes, SLA status says on time or late. Schemas: `schemas/delivery_job.json`, `schemas/route_costs.json`, `schemas/alert.json`; samples in `fixtures/valid`. Deployment and behaviour: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
 
 ## Topics not used by the current pipeline
 
@@ -49,7 +48,7 @@ These names occurred during testing. No current worker binding below points to t
 
 Unused is a pipeline status, **not a deletion instruction**. Check all team consumers/retention decisions before deleting. No raw/control `v2` topic is required. Literal `batch-ao-road-evidence-v2` (without underscore) was typed once in conversation but does not match the configured assigned prefix; use the exact configured `batch-ao_-road-evidence-v2` above.
 
-Latest screenshot listed seven topics before evidence-v2 was created; adding that topic implies eight if none were removed/added afterward: six active plus matched-v2 and old road-evidence. The two older historical names may or may not still exist. Treat ten as the user-reported planning ceiling and count actual topics before adding any. No new topic is needed for the frontend. Consumer groups are not topics. The saved rules separately confirm at most ten connectors.
+Latest screenshot listed seven topics before evidence-v2 was created; adding that topic implies eight if none were removed/added afterward: six active plus matched-v2 and old road-evidence. The two older historical names may or may not still exist. Treat ten as the user-reported planning ceiling and count actual topics before adding any. No new topic is needed for the frontend itself; Phase 2 adds only `job-decisions`, which makes nine topics. Consumer groups are not topics. The saved rules separately confirm at most ten connectors.
 
 ## Current worker and publisher bindings
 

@@ -1,5 +1,4 @@
 """Decision worker adapter and simulator job events, with broker doubles (no network)."""
-from datetime import datetime, timezone
 import json
 from pathlib import Path
 import threading
@@ -10,17 +9,14 @@ from adapters.condense.app import main as app_main
 from adapters.condense.kafka_config import ConfigurationError
 from core.contracts import validate
 from core.scoring import SegmentScorer
-from sim.jobs import job_event, load_jobs
-from sim.publish import publish_cycle
 from tests import test_scoring
 
 ROOT = Path(__file__).parents[1]
 ENV = {
     'KAFKA_BOOTSTRAP_SERVERS': 'broker.invalid:9092', 'KAFKA_SECURITY_PROTOCOL': 'PLAINTEXT', 'KAFKA_TOPIC_PREFIX': 't_',
-    'KAFKA_INPUT_TOPIC': 't_-matched', 'KAFKA_RQI_TOPIC': 't_-rqi', 'KAFKA_JOBS_TOPIC': 't_-jobs',
+    'KAFKA_INPUT_TOPIC': 't_-matched', 'KAFKA_RQI_TOPIC': 't_-rqi',
     'KAFKA_OUTPUT_TOPIC': 't_-decisions', 'KAFKA_CONSUMER_GROUP': 't_-decisions-v1', 'ROAD_QI_ROUTING_PROFILE': 'proposed-dev',
 }
-START = datetime(2026, 11, 29, tzinfo=timezone.utc)
 
 
 class Msg:
@@ -40,7 +36,7 @@ class Consumer:
 
     def list_topics(self, timeout=None):
         t = type('T', (), {'error': None, 'partitions': {0: object()}})()
-        return type('M', (), {'topics': {ENV[k]: t for k in ('KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC', 'KAFKA_JOBS_TOPIC', 'KAFKA_OUTPUT_TOPIC')}})()
+        return type('M', (), {'topics': {ENV[k]: t for k in ('KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC', 'KAFKA_OUTPUT_TOPIC')}})()
 
     def get_watermark_offsets(self, tp, timeout=None): return 0, self.highs[tp.topic]
     def assign(self, parts): self.assigned = parts
@@ -76,13 +72,10 @@ class DecisionWorkerTests(unittest.TestCase):
         scorer, cls.rqi = SegmentScorer(cls.refs, cls.c), []
         for e in cls.evidence:
             cls.rqi.extend(scorer.handle(e, test_scoring.NOW))
-        cfg = load_jobs()
-        cls.jobs = [job_event(cfg, j, 'score-proof', START, START, test_scoring.NOW, 1) for j in cfg['jobs']]
-        cls.cfg = cfg
 
     def messages(self):
-        evs = sorted(self.jobs + self.rqi + self.matched, key=lambda e: (e['event_time'], e['event_type'] != 'delivery_job'))
-        topic = {'delivery_job': ENV['KAFKA_JOBS_TOPIC'], 'rqi_segment': ENV['KAFKA_RQI_TOPIC'], 'matched_position': ENV['KAFKA_INPUT_TOPIC']}
+        evs = sorted(self.rqi + self.matched, key=lambda e: e['event_time'])
+        topic = {'rqi_segment': ENV['KAFKA_RQI_TOPIC'], 'matched_position': ENV['KAFKA_INPUT_TOPIC']}
         counters, out = {}, []
         for e in evs:
             t = topic[e['event_type']]
@@ -101,13 +94,14 @@ class DecisionWorkerTests(unittest.TestCase):
         msgs, counts = self.messages()
         runner, consumer, producer = self.run_worker(msgs, {k: 0 for k in counts})
         self.assertTrue(producer.sent)
+        self.assertEqual({e['job_id'] for _, _, e in producer.sent}, {'JOB_9921', 'JOB_9922', 'JOB_9923'})  # hardcoded jobs, no job topic
         for topic, key, event in producer.sent:
             self.assertEqual(topic, ENV['KAFKA_OUTPUT_TOPIC'])
             self.assertEqual(key.decode() if isinstance(key, bytes) else key, event['job_id'])
             validate(event, event['event_type'])
         self.assertEqual(runner.published, len(producer.sent))
         self.assertTrue(consumer.closed)
-        self.assertEqual(len(consumer.assigned), 3)
+        self.assertEqual(len(consumer.assigned), 2)
 
     def test_history_before_the_start_offsets_only_rebuilds_state(self):
         msgs, counts = self.messages()
@@ -128,7 +122,7 @@ class DecisionWorkerTests(unittest.TestCase):
         self.assertEqual(str(ctx.exception), 'decision_output_unconfirmed')
 
     def test_configuration_guards(self):
-        for drop in ('KAFKA_JOBS_TOPIC', 'KAFKA_CONSUMER_GROUP'):
+        for drop in ('KAFKA_RQI_TOPIC', 'KAFKA_CONSUMER_GROUP'):
             with self.assertRaises(ConfigurationError):
                 dw.topics({k: v for k, v in ENV.items() if k != drop})
         with self.assertRaises(ConfigurationError):
@@ -148,34 +142,11 @@ class DecisionWorkerTests(unittest.TestCase):
 
     def test_environment_template_declares_every_required_variable(self):
         names = {x['env_name'] for x in json.loads((ROOT / 'deploy/condense/road-qi-decisions-variables.json').read_text())}
-        self.assertLessEqual({'KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC', 'KAFKA_JOBS_TOPIC', 'KAFKA_OUTPUT_TOPIC',
+        self.assertLessEqual({'KAFKA_INPUT_TOPIC', 'KAFKA_RQI_TOPIC', 'KAFKA_OUTPUT_TOPIC',
                               'KAFKA_CONSUMER_GROUP', 'ROAD_QI_STAGE', 'ROAD_QI_ROUTING_PROFILE'}, names)
+        self.assertNotIn('KAFKA_JOBS_TOPIC', names)
         for x in json.loads((ROOT / 'deploy/condense/road-qi-decisions-variables.json').read_text()):
             self.assertLessEqual(len(x['about_variable']), 45)
-
-
-class SimulatorJobTests(unittest.TestCase):
-    def test_publisher_sends_job_heartbeats_and_completion_without_changing_positions(self):
-        sent = []
-        config = json.loads((ROOT / 'sim/scenarios/highway.json').read_text())
-        publish_cycle(config, None, 'raw', 'clock', 'jobs-run', START, 42, 1e9, threading.Event(),
-                      send=lambda p, t, e, k, st, **kw: sent.append((t, e, k)), jobs_topic='jobs')
-        jobs = [(e, k) for t, e, k in sent if t == 'jobs']
-        pos = [e for t, e, k in sent if t == 'raw']
-        self.assertEqual(len(pos), 1108)
-        for e, key in jobs:
-            validate(e, 'delivery_job')
-            self.assertEqual(key, e['asset_id'])
-        first = [e for e, _ in jobs if e['revision'] == 1]
-        self.assertEqual(len(first), 3)
-        self.assertGreater(max(e['revision'] for e, _ in jobs), 3)  # heartbeats
-        done = [e for e, _ in jobs if e['payload']['status'] == 'completed']
-        self.assertEqual(sorted(e['asset_id'] for e in done), ['TRUCK_001', 'TRUCK_002', 'TRUCK_003'])
-        for e in done:  # a job completes exactly when its vehicle's last position is published
-            last = max(p['event_time'] for p in pos if p['asset_id'] == e['asset_id'])
-            self.assertEqual(e['event_time'], last)
-        self.assertTrue(all('true_quality' not in json.dumps(e) for e, _ in jobs))
-        self.assertEqual(len({e['event_id'] for e, _ in jobs}), len(jobs))  # stable unique identities
 
 
 if __name__ == '__main__':
