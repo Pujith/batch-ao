@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
+    { "name": "api", "runtimeExecutable": "bash", "runtimeArgs": ["-c", "set -a; . ./.env; set +a; exec uv run --no-project --python 3.12 --with-requirements requirements.txt --with-requirements api/requirements.txt uvicorn api.main:app --port 8000"], "port": 8000 },
     { "name": "web", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "web", "run", "dev"], "port": 5173 },
     { "name": "mobile", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "mobile", "run", "dev"], "port": 5174 }
   ]
