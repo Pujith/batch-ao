@@ -1,0 +1,10 @@
+{
+  "name": "Batch-AO driver",
+  "short_name": "Batch-AO",
+  "description": "Bad-road warnings for drivers (mock data until the pipeline is wired).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2efe6",
+  "theme_color": "#f2efe6",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

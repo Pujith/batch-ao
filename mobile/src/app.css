@@ -1,0 +1,67 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Furrow (by request)
+ * nav: none, single screen with vehicle field · signature: the road-ahead strip with the vehicle marker · states: loading, error, full, no hazard, hazard, offline/stale
+ * axes: light/grotesk-sans/warm · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H3 E4 S4 R4 V4 · weakest: H, vehicle card is a plain fact list; kept for glanceability */
+@import url("@design/tokens.css");
+@import url("@design/base.css");
+
+body { font-size: var(--text-md); }
+.screen { max-width: 480px; margin: 0 auto; padding: max(var(--space-md), env(safe-area-inset-top)) var(--space-md) max(var(--space-lg), env(safe-area-inset-bottom)); display: grid; gap: var(--space-md); }
+.bar { display: flex; justify-content: space-between; align-items: end; gap: var(--space-sm); border-bottom: 2px solid var(--color-ink); padding-bottom: var(--space-sm); }
+.bar h1 { font-size: var(--text-xl); }
+.sub { color: var(--color-muted); font-size: var(--text-xs); }
+.num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+.r { text-align: right; }
+
+.field { position: relative; display: block; }
+.field span { position: absolute; left: var(--space-sm); top: var(--space-2xs); font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); pointer-events: none; }
+.field select:active { background: var(--color-paper-3); }
+.field select { height: 52px; min-width: 150px; padding: 20px var(--space-sm) 0; background: var(--color-paper-2); border: 1px solid var(--color-muted); border-radius: var(--radius-pill); font-family: var(--font-outlier); }
+
+.banner { margin: 0; padding: var(--space-sm); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); font-size: var(--text-sm); }
+
+.alert { padding: var(--space-md); background: var(--color-accent); color: var(--color-accent-ink); border: 1px solid var(--color-ink); border-radius: var(--radius-entry); box-shadow: var(--shadow-lift); display: grid; gap: var(--space-xs); }
+.alert h2 { font-size: var(--text-2xl); max-width: none; }
+.alert .big { margin: 0; font-size: 2.6rem; font-weight: 500; line-height: 1; }
+.alert .sub { color: var(--color-ink-2); }
+.alert-stale { background: var(--color-paper-3); border-style: dashed; box-shadow: none; }
+
+.card { padding: var(--space-md); background: var(--color-paper-2); border-top: 2px solid var(--color-ink); border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: var(--shadow-card); display: grid; gap: var(--space-sm); }
+.card h2 { font-size: var(--text-lg); }
+.calm { border-top-color: var(--color-green); }
+
+.strip { position: relative; display: flex; gap: 4px; height: 28px; align-items: center; }
+.leg { height: 12px; border-radius: 6px; min-width: 6px; }
+.leg-good { background: var(--color-green); }
+.leg-degraded { background: repeating-linear-gradient(90deg, var(--color-ink-2) 0 10px, transparent 10px 16px); }
+.leg-poor { height: 20px; background: radial-gradient(circle, var(--color-ink) 2px, transparent 2.5px) 0 0 / 9px 10px, var(--color-accent); }
+.leg-unknown { height: 4px; background: var(--color-muted); }
+.leg-stale { height: 6px; background: repeating-linear-gradient(90deg, var(--color-muted) 0 8px, transparent 8px 11px, var(--color-muted) 11px 13px, transparent 13px 16px); }
+.leg-hazard { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+.you { position: absolute; top: -2px; width: 4px; height: 32px; margin-left: -2px; background: var(--color-ink); border-radius: 2px; }
+
+.legs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-ink); }
+.legs li { display: grid; grid-template-columns: 28px 1fr auto auto; gap: var(--space-xs); align-items: center; min-height: 44px; border-bottom: 1px solid var(--color-rule); font-size: var(--text-sm); }
+.key { display: inline-block; width: 22px; height: 8px; border-radius: 4px; }
+.key-good { background: var(--color-green); }
+.key-degraded { background: repeating-linear-gradient(90deg, var(--color-ink-2) 0 8px, transparent 8px 12px); }
+.key-poor { background: radial-gradient(circle, var(--color-ink) 1.6px, transparent 2px) 0 0 / 7px 8px, var(--color-accent); }
+.key-unknown { height: 3px; background: var(--color-muted); }
+
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); margin: 0; }
+.facts dt { color: var(--color-muted); font-size: var(--text-xs); font-weight: 500; }
+.facts dd { margin: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+.state { margin: 0; padding: var(--space-md); border: 1px dashed var(--color-ink-2); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.state-error { border-style: solid; border-color: var(--color-error); }
+.skeleton { display: grid; gap: var(--space-xs); }
+.skeleton span { height: 56px; border-radius: var(--radius-card); background: linear-gradient(90deg, var(--color-paper-3), var(--color-paper-2), var(--color-paper-3)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.foot { text-align: center; }
+
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+
+.card p { margin: 0; }
+.alert p { margin: 0; }
