@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — four trucks for the hosted demo
+
+- OpenAI ChatGPT/Codex added a hosted four-truck scenario with 60-second departure spacing and a fourth delivery job. The simulate role selects this scenario; the terminal default fixture stays available. Updated source and decision runbooks.
+- All 35 simulator/deployment/routing/decision tests passed locally. Regression verifies four distinct vehicles overlap in the run and the decision loader supplies four jobs. Live Condense images still need publication and deployment.
+
 ## 29 November 2026 — IDE-independent simulator source
 
 - OpenAI ChatGPT/Codex added a `simulate` role using the existing publisher, included its package/scenario in the Condense image, and guarded interactive password prompts for headless execution. Prepared a populated environment declaration template and deployment runbook. Source settings default to repeated cycles at normal speed.

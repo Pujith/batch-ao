@@ -36,3 +36,23 @@ class SimulatorDeploymentTests(unittest.TestCase):
         self.assertEqual(values['KAFKA_EVIDENCE_TOPIC'], 'batch-ao_-road-evidence-v2')
         self.assertEqual(values['KAFKA_SASL_PASSWORD'], '')
         self.assertTrue(all(len(r['about_variable']) < 45 for r in rows))
+
+    def test_four_trucks_overlap_and_each_gets_a_delivery_job(self):
+        from adapters.condense.decision_worker import load_planner
+        from sim.generate import positions
+        from tests.test_scoring import NOW
+        root = Path(__file__).parents[1]
+        scenario = json.loads((root / 'sim/scenarios/highway.four-trucks.json').read_text())
+        events = list(positions(scenario, 42, 'four-truck-test', NOW))
+        first, last = {}, {}
+        for event in events:
+            first.setdefault(event['asset_id'], event)
+            last[event['asset_id']] = event
+        self.assertEqual(set(first), {'TRUCK_001', 'TRUCK_002', 'TRUCK_003', 'TRUCK_004'})
+        self.assertLess(max(e['event_time'] for e in first.values()),
+                        min(e['event_time'] for e in last.values()))
+        planner = load_planner({'ROAD_QI_ROUTING_PROFILE': 'proposed-dev'})
+        for asset, position in first.items():
+            planner._install_jobs('four-truck-test', position, NOW)
+        self.assertEqual(planner.counts['jobs_installed'], 4)
+        self.assertEqual(planner.jobs[('four-truck-test', 'JOB_9924')]['asset_id'], 'TRUCK_004')

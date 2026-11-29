@@ -1,0 +1,97 @@
+{
+  "status": "PROPOSED synthetic delivery jobs including the hosted four-truck scenario. Windows are relative to each vehicle departure.",
+  "jobs": [
+    {
+      "job_id": "JOB_9921",
+      "asset_id": "TRUCK_001",
+      "driver_id": "DRV_318",
+      "delivery_priority": "urgent",
+      "cargo_sensitivity": "standard",
+      "current_stop_sequence": 5,
+      "total_stops": 8,
+      "remaining_dwell_before_target_s": 0,
+      "window_end_offset_s": 330,
+      "planned_route_id": "R_A"
+    },
+    {
+      "job_id": "JOB_9922",
+      "asset_id": "TRUCK_002",
+      "driver_id": "DRV_212",
+      "delivery_priority": "standard",
+      "cargo_sensitivity": "fragile",
+      "current_stop_sequence": 3,
+      "total_stops": 6,
+      "remaining_dwell_before_target_s": 0,
+      "window_end_offset_s": 500,
+      "planned_route_id": "R_A"
+    },
+    {
+      "job_id": "JOB_9923",
+      "asset_id": "TRUCK_003",
+      "driver_id": "DRV_407",
+      "delivery_priority": "standard",
+      "cargo_sensitivity": "standard",
+      "current_stop_sequence": 2,
+      "total_stops": 12,
+      "remaining_dwell_before_target_s": 0,
+      "window_end_offset_s": 420,
+      "planned_route_id": "R_A"
+    },
+    {
+      "job_id": "JOB_9924",
+      "asset_id": "TRUCK_004",
+      "driver_id": "DRV_504",
+      "delivery_priority": "standard",
+      "cargo_sensitivity": "standard",
+      "current_stop_sequence": 1,
+      "total_stops": 4,
+      "remaining_dwell_before_target_s": 0,
+      "window_end_offset_s": 500,
+      "planned_route_id": "R_A"
+    }
+  ],
+  "routes": [
+    {
+      "route_id": "R_A",
+      "segments": [
+        [
+          "HW_APPROACH",
+          "east"
+        ],
+        [
+          "HW_SLOW",
+          "east"
+        ],
+        [
+          "HW_RECOVERY",
+          "east"
+        ]
+      ]
+    },
+    {
+      "route_id": "R_B",
+      "segments": [
+        [
+          "HW_APPROACH",
+          "east"
+        ],
+        [
+          "DETOUR_1",
+          "east"
+        ],
+        [
+          "DETOUR_2",
+          "east"
+        ],
+        [
+          "DETOUR_3",
+          "east"
+        ],
+        [
+          "HW_RECOVERY",
+          "east"
+        ]
+      ]
+    }
+  ]
+}

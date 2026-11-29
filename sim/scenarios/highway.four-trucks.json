@@ -1,0 +1,30 @@
+{
+  "status": "PROPOSED (not validated): synthetic S1 development fixture, not production thresholds",
+  "scenario_id": "S1-four-trucks",
+  "start_time": "2026-11-28T05:00:00Z",
+  "origin_latitude": 12.97,
+  "origin_longitude": 77.59,
+  "vehicle_count": 4,
+  "vehicle_departure_gap_s": 60,
+  "sample_interval_s": 1,
+  "cruise_speed_kmh": 90,
+  "slow_speed_kmh": 25,
+  "speed_noise_kmh": 1,
+  "segments": [
+    {
+      "segment_id": "HW_APPROACH",
+      "length_m": 1000,
+      "true_quality": "good"
+    },
+    {
+      "segment_id": "HW_SLOW",
+      "length_m": 2000,
+      "true_quality": "poor"
+    },
+    {
+      "segment_id": "HW_RECOVERY",
+      "length_m": 1000,
+      "true_quality": "good"
+    }
+  ]
+}

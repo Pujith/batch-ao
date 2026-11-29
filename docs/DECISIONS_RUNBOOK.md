@@ -2,6 +2,10 @@
 
 Added 29 November 2026 (IST), jobs hardcoded the same day. Status: implemented and tested offline with broker doubles and a full synthetic run; **not yet deployed**. The output topic `batch-ao_-job-decisions` exists (one partition, empty at the last read-only check); the Transform below is the remaining owner step. Nothing here moves processing out of Condense: the stage is a Condense worker like the others.
 
+## Hosted four-truck source
+
+The latest decision worker loads `config/jobs.four-trucks.dev.json`, extending the three original jobs with JOB_9924 for TRUCK_004 (driver DRV_504, deadline 500 seconds after departure). The original three-job configuration remains an offline test fixture. The hosted simulator now defaults to a four-truck scenario, with 60-second departure gaps. Deploy both updated images to show four vehicles with delivery cards; see [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md#four-truck-feed).
+
 ## Clock correction after the first live delivery run
 
 The first live run `delivery-demo-b560e2d606f7-000001` confirmed nine route snapshots and three alert events. Its JOB_9921 completed payload used 15:56:34.638Z against a 15:49:55.105Z deadline and reported a 400-second delay. Review found that the worker used the latest timestamp across its two topics for arrival, so an ahead-of-position RQI event could inflate the delay and suppress intermediate evaluations (`no_current_position`). Treat that run's timing as unverified.

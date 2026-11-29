@@ -1,6 +1,6 @@
 """Route cost and SLA stage (role `decide`): matched positions + RQI + hardcoded delivery jobs -> route_costs and alerts.
 
-Two input topics, one output topic keyed by job_id. Jobs are fixtures in config/jobs.dev.json (no job topic): each starts
+Two input topics, one output topic keyed by job_id. Jobs are fixtures in config/jobs.four-trucks.dev.json (no job topic): each starts
 with its vehicle's first matched position of a run. State is rebuilt on every start by reading the retained
 input from the first available offset; records before the end offsets seen at start only rebuild state and
 publish nothing, so a restart never re-floods history. After that every due evaluation is published with
@@ -36,7 +36,7 @@ def load_parameters(env):
 def load_planner(env):
     refs = json.loads(files('config').joinpath('reference-segments.dev.json').read_text())
     network = json.loads(files('config').joinpath('route-network.dev.json').read_text())
-    jobs = json.loads(files('config').joinpath('jobs.dev.json').read_text())  # PROPOSED fixtures, dev profile only
+    jobs = json.loads(files('config').joinpath('jobs.four-trucks.dev.json').read_text())  # PROPOSED fixtures, dev profile only
     return RoutePlanner(lengths_from(refs, network), load_parameters(env), jobs)
 
 

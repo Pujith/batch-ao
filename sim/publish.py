@@ -191,7 +191,8 @@ def main():
         producer = Producer({**config, 'enable.idempotence': True, 'delivery.timeout.ms': 10000,
                              'partitioner': 'consistent',
                              'queue.buffering.max.messages': 1000})
-        scenario = json.loads(args.scenario.read_text() if args.scenario else files('sim').joinpath('scenarios/highway.json').read_text())
+        scenario_name = 'highway.four-trucks.json' if env.get('ROAD_QI_STAGE') == 'simulate' else 'highway.json'
+        scenario = json.loads(args.scenario.read_text() if args.scenario else files('sim').joinpath('scenarios', scenario_name).read_text())
         check_config(scenario)
         label = args.run_label + '-' + uuid.uuid4().hex[:12]
         cycle, start = 0, datetime.now(timezone.utc)

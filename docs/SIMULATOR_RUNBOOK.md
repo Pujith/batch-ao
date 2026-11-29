@@ -1,6 +1,6 @@
 # Continuous simulator deployment
 
-Updated 29 November 2026. The source can run as its own Condense deployment, independent of the IDE. Deployment name `road-qi-simulator`, role `ROAD_QI_STAGE=simulate`, one replica. The existing publisher runs continuously (`cycles=0`) at normal speed (`speedup=1`) using the highway scenario and default run label `road-demo`. Each cycle has a fresh run ID; a process restart also generates a new run ID.
+Updated 29 November 2026. The source can run as its own Condense deployment, independent of the IDE. Deployment name `road-qi-simulator`, role `ROAD_QI_STAGE=simulate`, one replica. The existing publisher runs continuously (`cycles=0`) at normal speed (`speedup=1`) using the four-truck highway scenario and default run label `road-demo`. Each cycle has a fresh run ID; a process restart also generates a new run ID.
 
 ## Publish and deploy
 
@@ -35,3 +35,11 @@ Condense's built-in title should be `road-qi-simulator`. In this publisher `KAFK
 This adds one source deployment alongside five processing workers, with no additional topic. Check the actual workspace connector total against the organizer limit before deployment. Stop the source deployment when the demo is over. Continuous publishing stays subject to topic quotas, retention and the existing workers' replay limits; monitor resource use and errors for longer runs.
 
 The deployed container receives SIGTERM/SIGINT through the normal publisher shutdown path. Successful shutdown marks the active run paused; abrupt termination can leave it without a final control event. Bounded publish failures exit the source; check the Condense deployment status and restart policy if it stops. The IDE lifecycle no longer owns the source process. This deployment is prepared in source and covered by local tests; the image build and live rollout remain to be verified in Condense.
+
+## Four-truck feed
+
+The hosted `simulate` role defaults to `sim/scenarios/highway.four-trucks.json`. It generates TRUCK_001 through TRUCK_004 with 60-second departure gaps, allowing all four to overlap on the 4 km corridor during a cycle. Jobs JOB_9921 through JOB_9924 are supplied by the decision worker's `config/jobs.four-trucks.dev.json`. Republish and deploy the updated source and decision-worker images for the fourth vehicle to receive delivery decisions. Topic names and environment declarations are the same.
+
+Each position supplies run/trip/event IDs, heavy-vehicle class, device ID, UTC observation time, latitude, longitude, speed, heading, ignition and simulated odometer. Trucks cruise around 90 km/h, slow to around 25 km/h on the synthetic slow segment and recover afterward. The publisher also supplies lifecycle clock events and explicitly synthetic traffic density. Normalization, matching, passes, scores and route/SLA decisions are produced downstream. Fuel consumption, vibration, tyre pressure and measured driver health are not source telemetry in this scenario.
+
+The CLI without the simulate role keeps the original three-truck fixture. An explicit `--scenario sim/scenarios/highway.four-trucks.json` selects four trucks from the terminal too. New hosted cycles have four vehicles; the selected run controls which vehicles the frontend shows. At the beginning of a cycle, trucks appear as they depart, rather than all four appearing immediately.
