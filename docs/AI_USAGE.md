@@ -7,8 +7,8 @@
 
 ## 29 November 2026 — Vercel mock API deployment preparation
 
-- Tool: OpenAI Copilot SDK in VS Code. Added Vercel's FastAPI entrypoint, API runtime dependencies and explicit function bundle files, and updated the deployment handoff for a mock-mode API on Vercel. Kafka mode remains deferred until an always-on reader and durable read model are available.
-- Verification: not run. Python and npm are unavailable in the current environment; no Vercel deployment or Kafka connection was attempted.
+- Tool: OpenAI Copilot SDK in VS Code. Added Vercel's FastAPI entrypoint and explicit function bundle files, then put the pinned FastAPI/Uvicorn dependencies in the root requirements manifest used by Vercel's Python builder. Updated the deployment handoff for mock mode. Kafka mode remains deferred until an always-on reader and durable read model are available.
+- Verification: JSON and whitespace checks passed. Python and npm are unavailable in the current environment; no local test suite or Vercel deployment was run.
 
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 

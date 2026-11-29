@@ -7,17 +7,12 @@ name = "configure26"
 version = "0.1.0"
 description = "Synthetic road-evidence streaming prototype for Configure26"
 requires-python = ">=3.11"
-dependencies = [
-    "jsonschema==4.25.1",
-    "pyproj==3.7.2",
-    "fastapi==0.115.6",
-    "uvicorn==0.34.0",
-]
+dependencies = ["jsonschema==4.25.1", "pyproj==3.7.2"]
 
 [project.optional-dependencies]
 kafka = ["confluent-kafka==2.16.0"]
 pipeline = ["pydantic>=2,<3", "jsonschema>=4,<5", "PyYAML>=6,<7", "confluent-kafka>=2,<3", "shapely>=2,<3", "pyproj>=3,<4"]
-api = ["psycopg[binary]>=3,<4"]
+api = ["fastapi", "uvicorn", "psycopg[binary]>=3,<4"]
 dev = ["pytest>=8", "ruff"]
 
 [tool.vercel]
