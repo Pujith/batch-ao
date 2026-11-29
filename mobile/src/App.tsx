@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, openStream, type StreamState } from '@shared/api'
 import { ageLabel, CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
 import type { Alert, DriverMe, Health, IdleRow, Job, RoadClass, Vehicle } from '@shared/types'
+import { Tour } from './Tour'
 
 const CACHE_KEY = 'batch-ao-driver-last'
 
@@ -31,7 +32,7 @@ function RoadAhead({ me, hazardLegId }: { me: DriverMe; hazardLegId: string | nu
   const here = me.vehicle.along_segment_m
   const markerPct = Math.min(100, (here / total) * 100)
   return (
-    <section className="card" aria-label="Road ahead on your route">
+    <section className="card" aria-label="Road ahead on your route" data-tour="road">
       <h2>Road ahead</h2>
       <div className="strip" role="img" aria-label={me.route.map((l) => `${l.segment_id} ${CLASS_LABEL[l.class]} ${fmtMetres(l.length_m)}`).join(', ')}>
         {me.route.map((l) => (
@@ -141,6 +142,21 @@ export default function App() {
   const [job, setJob] = useState<Job | null>(null)
   const [veh, setVeh] = useState<{ health: Health | null; idle: IdleRow | null } | null>(null)
   const [opsOff, setOpsOff] = useState(false)
+  const [liveIds, setLiveIds] = useState<string[] | null>(null)
+
+  // Only vehicles that are sending data can be shown. If the chosen one is not live, switch to the first live one.
+  useEffect(() => {
+    let alive = true
+    const poll = () => api.vehicles().then((r) => alive && setLiveIds(r.vehicles.map((v) => v.asset_id))).catch(() => undefined)
+    poll()
+    const id = setInterval(poll, 10_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
+  useEffect(() => {
+    if (liveIds && liveIds.length > 0 && !liveIds.includes(vehicleId)) {
+      setMe(null); setLive(null); setError(null); setVehicleId(liveIds[0])
+    }
+  }, [liveIds, vehicleId])
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -182,14 +198,16 @@ export default function App() {
   const stale = !online || stream !== 'live' || !fresh
   const hazardLeg = hazardAlert?.context.segment_id ?? null
   const hazardLegInfo = me?.route.find((l) => l.segment_id === hazardLeg)
-  const options = me?.vehicles ?? [vehicleId]
+  const options = liveIds && liveIds.length > 0 ? liveIds : me?.vehicles ?? [vehicleId]
+  const noneLive = liveIds !== null && liveIds.length === 0
   const sc = (c: RoadClass | undefined) => c ?? 'unknown'
 
   return (
     <div className="screen">
+      <Tour />
       <header className="bar">
         <h1>Batch-AO driver</h1>
-        <label className="field">
+        <label className="field" data-tour="vehicle">
           <span>Vehicle</span>
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
             {options.map((v) => <option key={v}>{v}</option>)}
@@ -204,32 +222,39 @@ export default function App() {
         </p>
       )}
 
-      {error && !me && <p className="state state-error" role="alert">Could not load your route ({error}). Retrying.</p>}
+      {error && !me && (noneLive || error.includes('404') ? (
+        <p className="state" role="status">
+          <strong>{noneLive ? 'No trucks are sending data right now.' : `${vehicleId} is not live right now.`}</strong>{' '}
+          {noneLive ? 'This screen updates by itself when a truck starts.' : 'Pick another vehicle above. This screen updates by itself.'}
+        </p>
+      ) : (
+        <p className="state state-error" role="alert"><strong>Could not reach the server.</strong> Check your connection. Retrying automatically.</p>
+      ))}
       {!me && !error && <div className="skeleton" aria-busy="true"><span /><span /><span /></div>}
 
       {me && (
         <>
           {hazardAlert ? (
-            <section className={`alert${stale ? ' alert-stale' : ''}`} aria-live="assertive" aria-label="Bad road ahead">
+            <section className={`alert${stale ? ' alert-stale' : ''}`} aria-live="assertive" aria-label="Bad road ahead" data-tour="status">
               <h2>Bad road ahead</h2>
               <p className="big num">{hazardAlert.distance_to_hazard_m !== null ? fmtMetres(hazardAlert.distance_to_hazard_m) : 'no data'}</p>
               <p>{hazardAlert.context.segment_id}{hazardLegInfo ? `, ${fmtMetres(hazardLegInfo.length_m)} of ${CLASS_LABEL[sc(hazardLegInfo.class)].toLowerCase()} road` : ''}, {hazardAlert.direction_id}.</p>
               <p className="sub">Evidence {ageLabel(hazardAlert.last_evidence_at, nowIso)}. Slow down and keep distance.</p>
             </section>
           ) : me.route[0]?.class === 'poor' && me.route[0].segment_id === vehicle?.segment_id ? (
-            <section className="alert" aria-live="assertive" aria-label="On a bad road">
+            <section className="alert" aria-live="assertive" aria-label="On a bad road" data-tour="status">
               <h2>You are on a bad road</h2>
               <p>{vehicle?.segment_id}, {CLASS_LABEL.poor.toLowerCase()} surface, {fmtMetres(me.route[0].length_m)} long.</p>
               <p className="sub">Keep speed low and watch for damage to cargo and tyres.</p>
             </section>
           ) : me.meta.capabilities?.hazards === false ? (
-            <section className="card" aria-label="Hazard warnings unavailable">
+            <section className="card" aria-label="Hazard warnings unavailable" data-tour="status">
               <h2>Hazard warnings not available</h2>
               <p className="sub">The hazard stage is not deployed yet, so this app cannot warn you about bad roads ahead. Road quality below comes from fleet speed evidence only.</p>
             </section>
           ) : (
-            <section className="card calm" aria-label="No hazard ahead">
-              <h2>No bad road ahead</h2>
+            <section className="card calm" aria-label="No hazard ahead" data-tour="status">
+              <h2>Road ahead looks OK</h2>
               <p className="sub">No active hazard zone within warning distance on your route. Unknown roads are not guaranteed good.</p>
             </section>
           )}
@@ -245,7 +270,7 @@ export default function App() {
 
           <RoadAhead me={me} hazardLegId={hazardLeg} />
 
-          <section className="card" aria-label="Vehicle">
+          <section className="card" aria-label="Vehicle" data-tour="truck">
             <h2>{vehicleId}</h2>
             <dl className="facts">
               <div><dt>Speed</dt><dd className="num">{vehicle ? `${vehicle.speed_kmh} km/h` : 'no data'}</dd></div>
