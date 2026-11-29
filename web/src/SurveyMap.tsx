@@ -6,51 +6,8 @@ import { segmentName, segmentShortName, vehicleName } from '@shared/names'
 const W = 1000
 const H = 440
 
-// A generated survey sheet, not a map tile: contour lines traced from a smooth deterministic field.
-function height(x: number, y: number): number {
-  return (
-    Math.sin(x * 0.011 + 1.3) * Math.cos(y * 0.016 + 0.4) +
-    0.6 * Math.sin(x * 0.027 - y * 0.019 + 2.1) +
-    0.35 * Math.cos(x * 0.05 + y * 0.041)
-  )
-}
-
-function contourPath(levels: number[]): string[] {
-  const step = 10
-  const cols = Math.ceil(W / step) + 1
-  const rows = Math.ceil(H / step) + 1
-  const g: number[][] = []
-  for (let r = 0; r < rows; r++) {
-    g.push([])
-    for (let c = 0; c < cols; c++) g[r].push(height(c * step, r * step))
-  }
-  return levels.map((lv) => {
-    const segs: string[] = []
-    const lerp = (a: number, b: number) => (lv - a) / (b - a)
-    for (let r = 0; r < rows - 1; r++) {
-      for (let c = 0; c < cols - 1; c++) {
-        const tl = g[r][c], tr = g[r][c + 1], br = g[r + 1][c + 1], bl = g[r + 1][c]
-        const idx = (tl > lv ? 8 : 0) | (tr > lv ? 4 : 0) | (br > lv ? 2 : 0) | (bl > lv ? 1 : 0)
-        if (idx === 0 || idx === 15) continue
-        const x = c * step, y = r * step
-        const top: [number, number] = [x + lerp(tl, tr) * step, y]
-        const right: [number, number] = [x + step, y + lerp(tr, br) * step]
-        const bottom: [number, number] = [x + lerp(bl, br) * step, y + step]
-        const left: [number, number] = [x, y + lerp(tl, bl) * step]
-        const pairs: Record<number, [number, number][][]> = {
-          1: [[left, bottom]], 2: [[bottom, right]], 3: [[left, right]], 4: [[top, right]],
-          5: [[left, top], [bottom, right]], 6: [[top, bottom]], 7: [[left, top]], 8: [[left, top]],
-          9: [[top, bottom]], 10: [[top, right], [left, bottom]], 11: [[top, right]], 12: [[left, right]],
-          13: [[bottom, right]], 14: [[left, bottom]],
-        }
-        for (const [a, b] of pairs[idx] ?? []) segs.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`)
-      }
-    }
-    return segs.join('')
-  })
-}
-
-const LEVELS = [-1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2]
+// Small grid cells (SVG pattern), no contour lines: the roads are the only thing on the sheet.
+const GRID = 20
 
 interface Props {
   segments: Segment[]
@@ -62,7 +19,6 @@ interface Props {
 }
 
 export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [], onSelect }: Props) {
-  const contours = useMemo(() => contourPath(LEVELS), [])
   const proj = useMemo(() => makeProjector(segments.map((s) => s.polyline as LatLon[]), W, H, 70), [segments])
 
   const roadStyle = (s: Segment) => {
@@ -83,13 +39,12 @@ export function SurveyMap({ segments, hazards, vehicles, selected, highlight = [
       aria-label="Road map with road quality, hazards and vehicles"
     >
       <rect width={W} height={H} fill="var(--color-sheet)" />
-      <g fill="none" stroke="var(--color-grid)" strokeWidth="1">
-        {Array.from({ length: Math.floor(W / 50) }, (_, i) => <path key={`v${i}`} d={`M${i * 50} 0V${H}`} />)}
-        {Array.from({ length: Math.floor(H / 50) }, (_, i) => <path key={`h${i}`} d={`M0 ${i * 50}H${W}`} />)}
-      </g>
-      <g fill="none" stroke="var(--color-contour)" strokeWidth="1" opacity="0.55">
-        {contours.map((d, i) => <path key={i} d={d} strokeWidth={i % 3 === 0 ? 1.6 : 0.9} />)}
-      </g>
+      <defs>
+        <pattern id="map-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+          <path d={`M${GRID} 0H0V${GRID}`} fill="none" stroke="var(--color-grid)" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width={W} height={H} fill="url(#map-grid)" />
 
       {hazards.filter((h) => h.status === 'active' || h.status === 'stale').map((h) => {
         const xs = h.polyline.map((p) => proj.x(p[1])), ys = h.polyline.map((p) => proj.y(p[0]))

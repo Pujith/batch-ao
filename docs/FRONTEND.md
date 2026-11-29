@@ -63,7 +63,7 @@ Both dev servers proxy `/api` to `http://localhost:8000`. In production, the sta
 | `useFleetData.ts` | Data hook. REST polling with four states per region (loading, error, ready), the SSE stream for vehicles and alerts, `Load<T>` type |
 | `App.tsx` | Shell, tabs and Phase 1 panels: `Tiles`, `SegmentTable`, `SegmentDetail`, `HazardList`, `AlertFeed` (all four alert types), `Legend`, `Region`, `ClassKey`, hash-state hook (`tab`, `seg`, `job`, `route`, `asset`) |
 | `panels.tsx` | Phase 2 and 3 panels: `RoutesPanel` (job picker, route table, cost parts), `DeliveriesPanel`, `VehiclesPanel` (maintenance, health detail, idle report), `PipelinePanel` (BFF health, truth versus detected), and the `Gate` wrapper that shows loading, error and "stage not deployed" |
-| `SurveyMap.tsx` | The tile-free map: generated contour sheet, roads patterned by class, hazard outlines, vehicle pins, route highlight |
+| `SurveyMap.tsx` | The tile-free map: generated small-grid sheet, roads patterned by class, hazard outlines, vehicle pins, route highlight |
 | `app.css` | All styles; first lines carry the Hallmark stamp; imports the shared tokens |
 
 View state lives in the URL hash, for example `#tab=hazards&seg=HW_SLOW`.
