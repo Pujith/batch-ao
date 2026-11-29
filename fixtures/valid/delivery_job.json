@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "event_type": "delivery_job",
+  "event_id": "a343a9b8cb727bdf3135ff855218eaeae6b975ddb015c5ef8a2bc0b886c96631",
+  "sim_run_id": "score-proof",
+  "producer_id": "configure26-simulator",
+  "event_time": "2026-11-29T00:00:00.000Z",
+  "ingested_at": "2026-11-29T00:00:00.000Z",
+  "processed_at": "2026-11-29T00:00:00.000Z",
+  "revision": 1,
+  "asset_id": "TRUCK_001",
+  "trip_id": "score-proof:TRUCK_001:trip1",
+  "payload": {
+    "job_id": "JOB_9921",
+    "driver_id": "DRV_318",
+    "delivery_priority": "urgent",
+    "cargo_sensitivity": "standard",
+    "status": "active",
+    "current_stop_sequence": 5,
+    "total_stops": 8,
+    "remaining_dwell_before_target_s": 0,
+    "delivery_window_start": "2026-11-28T23:05:30.000Z",
+    "delivery_window_end": "2026-11-29T00:05:30.000Z",
+    "planned_route_id": "R_A",
+    "candidate_routes": [
+      {
+        "route_id": "R_A",
+        "segments": [
+          {
+            "segment_id": "HW_APPROACH",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "HW_SLOW",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "HW_RECOVERY",
+            "direction_id": "east"
+          }
+        ]
+      },
+      {
+        "route_id": "R_B",
+        "segments": [
+          {
+            "segment_id": "HW_APPROACH",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "DETOUR_1",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "DETOUR_2",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "DETOUR_3",
+            "direction_id": "east"
+          },
+          {
+            "segment_id": "HW_RECOVERY",
+            "direction_id": "east"
+          }
+        ]
+      }
+    ]
+  }
+}

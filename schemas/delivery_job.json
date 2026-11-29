@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://configure26.invalid/schemas/delivery_job.json",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_type": {
+      "const": "delivery_job"
+    },
+    "sim_run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "producer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "processed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "driver_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delivery_priority": {
+          "enum": [
+            "urgent",
+            "standard"
+          ]
+        },
+        "cargo_sensitivity": {
+          "enum": [
+            "fragile",
+            "standard"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "completed"
+          ]
+        },
+        "current_stop_sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total_stops": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "remaining_dwell_before_target_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "delivery_window_start": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+        },
+        "delivery_window_end": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+        },
+        "planned_route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "route_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "segments": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "segment_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "direction_id": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "segment_id",
+                    "direction_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "route_id",
+              "segments"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "job_id",
+        "driver_id",
+        "delivery_priority",
+        "cargo_sensitivity",
+        "status",
+        "current_stop_sequence",
+        "total_stops",
+        "remaining_dwell_before_target_s",
+        "delivery_window_start",
+        "delivery_window_end",
+        "planned_route_id",
+        "candidate_routes"
+      ],
+      "additionalProperties": false
+    },
+    "asset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trip_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "sim_run_id",
+    "producer_id",
+    "event_time",
+    "ingested_at",
+    "processed_at",
+    "revision",
+    "payload",
+    "asset_id",
+    "trip_id"
+  ],
+  "additionalProperties": false
+}

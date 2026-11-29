@@ -11,7 +11,8 @@ import math
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 KINDS = {'position', 'normalized_position', 'reference_segment', 'matched_position',
-         'sim_control', 'segment_traffic', 'pass_observation', 'rqi_segment'}
+         'sim_control', 'segment_traffic', 'pass_observation', 'rqi_segment',
+         'delivery_job', 'route_costs', 'alert'}
 
 
 @lru_cache(maxsize=None)
@@ -58,6 +59,25 @@ def validate(event, kind):
             raise ValueError('unknown RQI must be null')
         if p['freshness'] == 'stale' and (p['class'] != 'unknown' or p['rqi'] is not None):
             raise ValueError('stale RQI must be unknown')
+    if kind == 'delivery_job':
+        if p['delivery_window_start'] >= p['delivery_window_end']:
+            raise ValueError('invalid delivery window')
+        ids = [r['route_id'] for r in p['candidate_routes']]
+        if len(set(ids)) != len(ids) or p['planned_route_id'] not in ids:
+            raise ValueError('planned route must be one unique candidate route')
+        if p['current_stop_sequence'] > p['total_stops']:
+            raise ValueError('stop sequence beyond total stops')
+    if kind == 'route_costs':
+        if event['job_id'] != p['job']['job_id']:
+            raise ValueError('route cost entity mismatch')
+        ids = [r['route_id'] for r in p['routes']]
+        if p['recommended_route_id'] is not None and p['recommended_route_id'] not in ids:
+            raise ValueError('recommendation must name a listed route')
+        if p['recommended_route_id'] is None and not p['reason_summary']:
+            raise ValueError('missing reason for no recommendation')
+    if kind == 'alert':
+        if event['job_id'] != p['context']['job_id']:
+            raise ValueError('alert entity mismatch')
     if kind == 'reference_segment':
         if p['from_node'] == p['to_node']:
             raise ValueError('segment must have distinct directed endpoints')

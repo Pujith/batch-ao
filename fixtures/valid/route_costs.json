@@ -1,0 +1,188 @@
+{
+  "schema_version": "1.0",
+  "event_id": "429b0cb123af55e4eb680c61e956354266dd438178a161e35e25790207accedf",
+  "event_type": "route_costs",
+  "sim_run_id": "score-proof",
+  "producer_id": "road-qi-decisions",
+  "event_time": "2026-11-29T00:00:00.000Z",
+  "ingested_at": "2026-11-29T00:00:00.000Z",
+  "processed_at": "2026-11-29T00:00:00.000Z",
+  "revision": 1795910400000,
+  "asset_id": "TRUCK_001",
+  "job_id": "JOB_9921",
+  "algo_version": "route-sla-v1",
+  "payload": {
+    "job": {
+      "job_id": "JOB_9921",
+      "driver_id": "DRV_318",
+      "delivery_priority": "urgent",
+      "cargo_sensitivity": "standard",
+      "current_stop_sequence": 5,
+      "total_stops": 8,
+      "delivery_window_start": "2026-11-28T23:05:30.000Z",
+      "delivery_window_end": "2026-11-29T00:05:30.000Z",
+      "planned_route_id": "R_A",
+      "status": "active"
+    },
+    "current": {
+      "segment_id": "HW_APPROACH",
+      "direction_id": "east",
+      "along_segment_m": 0.0,
+      "speed_kmh": 89.19651540705418
+    },
+    "scenario_now": "2026-11-29T00:00:00.000Z",
+    "generated_at": "2026-11-29T00:00:00.000Z",
+    "recommended_route_id": "R_A",
+    "reason_summary": "The planned route has the lowest cost.",
+    "routes": [
+      {
+        "route_id": "R_A",
+        "legs": [
+          {
+            "segment_id": "HW_APPROACH",
+            "direction_id": "east",
+            "length_m": 1000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 89.2,
+            "speed_source": "live_vehicle_speed"
+          },
+          {
+            "segment_id": "HW_SLOW",
+            "direction_id": "east",
+            "length_m": 2000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          },
+          {
+            "segment_id": "HW_RECOVERY",
+            "direction_id": "east",
+            "length_m": 1000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          }
+        ],
+        "distance_km": 4.0,
+        "eta_s": 220.4,
+        "eta_min": 3.7,
+        "projected_arrival": "2026-11-29T00:03:40.360Z",
+        "sla_status": "on_track",
+        "fuel_est_l": 1.102,
+        "wear_est": 0.0,
+        "wear_unit": "brake_pad_wear_pct",
+        "wear_cost_currency": null,
+        "currency_code": null,
+        "road_penalty_km": 0.0,
+        "poor_km": 0.0,
+        "unknown_distance_km": 4.0,
+        "min_segment_class": "unknown",
+        "confidence": null,
+        "confidence_reason": "no_fresh_road_quality_evidence",
+        "normalized_cost_components": {
+          "eta": 0.16711,
+          "fuel": 0.05509,
+          "wear": 0.0,
+          "road_quality": 0.0,
+          "sla": 0.0
+        },
+        "total_cost": 0.2222,
+        "assumptions": [
+          "free-flow prior speed used where no fresh observed speed exists",
+          "unknown road quality: no wear or road penalty counted for that distance"
+        ],
+        "last_evidence_at": null,
+        "expires_at": null,
+        "freshness": "unknown"
+      },
+      {
+        "route_id": "R_B",
+        "legs": [
+          {
+            "segment_id": "HW_APPROACH",
+            "direction_id": "east",
+            "length_m": 1000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 89.2,
+            "speed_source": "live_vehicle_speed"
+          },
+          {
+            "segment_id": "DETOUR_1",
+            "direction_id": "east",
+            "length_m": 444.8,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          },
+          {
+            "segment_id": "DETOUR_2",
+            "direction_id": "east",
+            "length_m": 2000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          },
+          {
+            "segment_id": "DETOUR_3",
+            "direction_id": "east",
+            "length_m": 444.8,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          },
+          {
+            "segment_id": "HW_RECOVERY",
+            "direction_id": "east",
+            "length_m": 1000.0,
+            "class": "unknown",
+            "expected_speed_kmh": 60,
+            "speed_source": "free_flow_prior"
+          }
+        ],
+        "distance_km": 4.89,
+        "eta_s": 273.7,
+        "eta_min": 4.6,
+        "projected_arrival": "2026-11-29T00:04:33.735Z",
+        "sla_status": "at_risk",
+        "fuel_est_l": 1.369,
+        "wear_est": 0.0,
+        "wear_unit": "brake_pad_wear_pct",
+        "wear_cost_currency": null,
+        "currency_code": null,
+        "road_penalty_km": 0.0,
+        "poor_km": 0.0,
+        "unknown_distance_km": 4.89,
+        "min_segment_class": "unknown",
+        "confidence": null,
+        "confidence_reason": "no_fresh_road_quality_evidence",
+        "normalized_cost_components": {
+          "eta": 0.20758,
+          "fuel": 0.06843,
+          "wear": 0.0,
+          "road_quality": 0.0,
+          "sla": 0.0975
+        },
+        "total_cost": 0.37352,
+        "assumptions": [
+          "free-flow prior speed used where no fresh observed speed exists",
+          "unknown road quality: no wear or road penalty counted for that distance"
+        ],
+        "last_evidence_at": null,
+        "expires_at": null,
+        "freshness": "unknown"
+      }
+    ],
+    "sla": {
+      "status": "on_track",
+      "route_id": "R_A",
+      "delay_estimate_s": 0,
+      "projected_arrival": "2026-11-29T00:03:40.360Z",
+      "window_end": "2026-11-29T00:05:30.000Z",
+      "buffer_s": 60,
+      "suggestion": null
+    },
+    "scoring_version": "route-sla-v1",
+    "parameter_version": "PROPOSED-routing-dev-v1",
+    "freshness": "unknown"
+  }
+}

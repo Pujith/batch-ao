@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "event_id": "9765570d5b5341db5e185fa60bc1af33a149684b53b607b349ebc8484873abd6",
+  "event_type": "alert",
+  "sim_run_id": "score-proof",
+  "producer_id": "road-qi-decisions",
+  "event_time": "2026-11-29T00:00:41.969Z",
+  "ingested_at": "2026-11-29T00:00:00.000Z",
+  "processed_at": "2026-11-29T00:00:00.000Z",
+  "revision": 1795910441969,
+  "asset_id": "TRUCK_001",
+  "job_id": "JOB_9921",
+  "algo_version": "route-sla-v1",
+  "payload": {
+    "alert_id": "99a273ba5fc9512370a05421722dbcc37ce0646fe873103dbae5f6f073fde0f4",
+    "alert_type": "sla_risk",
+    "severity": "critical",
+    "status": "open",
+    "message": "JOB_9921 will miss its window by 0.9 min",
+    "suggestion": null,
+    "context": {
+      "job_id": "JOB_9921",
+      "route_id": "R_A",
+      "delay_estimate_s": 52,
+      "projected_arrival": "2026-11-29T00:06:22.046Z",
+      "window_end": "2026-11-29T00:05:30.000Z"
+    },
+    "last_evidence_at": "2026-11-29T00:00:41.969Z",
+    "generated_at": "2026-11-29T00:00:41.969Z",
+    "expires_at": "2026-11-29T00:10:41.969Z",
+    "freshness": "fresh"
+  }
+}
