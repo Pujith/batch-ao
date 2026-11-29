@@ -24,7 +24,7 @@ LOG = logging.getLogger(__name__)
 
 
 def load_bundle():
-    references = json.loads(files('config').joinpath('reference-segments.dev.json').read_text())
+    references = json.loads(files('config').joinpath('reference-segments.rerouting.dev.json').read_text())
     config = MatchConfig(**json.loads(files('config').joinpath('matching.dev.json').read_text()))
     return references, config
 

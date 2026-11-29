@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — recommendation-driven fourth-truck diversion
+
+- OpenAI ChatGPT/Codex connected the hosted simulator to processed job recommendations using an independent reader, added detour GPS movement and matching reference geometry, and updated delivery tracking to adopt the alternative confirmed by movement. The fourth truck departs after the first three probes. Updated source declaration JSON and runbooks with rollout order and feedback variables.
+- Offline end-to-end checks exercise real normalization, matching, pass aggregation, scoring, route recommendation, source acceptance, detour traversal and delivery completion. All 131 tests passed locally, and git diff --check passed. Docker build and hosted rollout remain unverified. Detour speed is a synthetic assumption and road quality remains unknown until supported.
+
 ## 29 November 2026 — four trucks for the hosted demo
 
 - OpenAI ChatGPT/Codex added a hosted four-truck scenario with 60-second departure spacing and a fourth delivery job. The simulate role selects this scenario; the terminal default fixture stays available. Updated source and decision runbooks.

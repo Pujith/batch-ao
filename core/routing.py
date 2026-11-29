@@ -17,6 +17,7 @@ on status changes. Rules followed from the build specification:
 Parameters are PROPOSED development values (config/routing.dev.json), not validated thresholds.
 """
 from collections import Counter
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import hashlib
 import math
@@ -103,6 +104,7 @@ class RoutePlanner:
         self.jobs_config = jobs_config  # hardcoded job templates; None means jobs arrive only as delivery_job events
         self.rqi, self.pos, self.jobs = {}, {}, {}
         self.clock = {}
+        self.route_changes = {}
         self.last_eval, self.last_rev, self.alerted, self.done, self.dirty = {}, {}, {}, set(), set()
         self.counts = Counter()
 
@@ -164,6 +166,18 @@ class RoutePlanner:
                 continue
             if asset is not None and job['asset_id'] != asset:
                 continue
+            if trigger == 'position':
+                current = (event['payload']['segment_id'], event['payload']['direction_id'])
+                candidates = job['payload']['candidate_routes']
+                planned = next(r for r in candidates if r['route_id'] == job['payload']['planned_route_id'])
+                eligible = [r for r in candidates if current in self._refs(r)]
+                if current not in self._refs(planned) and len(eligible) == 1:
+                    job = deepcopy(job)
+                    previous = job['payload']['planned_route_id']
+                    job['payload']['planned_route_id'] = eligible[0]['route_id']
+                    self.jobs[jk] = job
+                    self.route_changes[jk] = (previous, eligible[0]['route_id'])
+                    self.dirty.add(jk)
             if trigger == 'position':  # arrival is checked on every position, not only when an evaluation is due
                 finished = self._arrival(jk, job, now)
                 if finished is not None:
@@ -369,6 +383,9 @@ class RoutePlanner:
             delay = max(0.0, (clock - window_end).total_seconds())
             status, suggestion, arrival = ('late' if delay > 0 else 'on_track'), None, clock
             rec_id, reason, sla_route = None, 'Job arrived; no further route evaluation.', None
+        if jk in self.route_changes:
+            previous, selected = self.route_changes[jk]
+            reason = f'Route changed from {previous} to {selected}, confirmed by vehicle movement. ' + reason
         payload = {
             'job': {**{k: jp[k] for k in ('job_id', 'driver_id', 'delivery_priority', 'cargo_sensitivity', 'current_stop_sequence',
                                           'total_stops', 'delivery_window_start', 'delivery_window_end', 'planned_route_id')},

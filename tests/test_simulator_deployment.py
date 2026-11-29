@@ -37,7 +37,7 @@ class SimulatorDeploymentTests(unittest.TestCase):
         self.assertEqual(values['KAFKA_SASL_PASSWORD'], '')
         self.assertTrue(all(len(r['about_variable']) < 45 for r in rows))
 
-    def test_four_trucks_overlap_and_each_gets_a_delivery_job(self):
+    def test_four_truck_fixture_supplies_each_delivery_job(self):
         from adapters.condense.decision_worker import load_planner
         from sim.generate import positions
         from tests.test_scoring import NOW
@@ -49,8 +49,6 @@ class SimulatorDeploymentTests(unittest.TestCase):
             first.setdefault(event['asset_id'], event)
             last[event['asset_id']] = event
         self.assertEqual(set(first), {'TRUCK_001', 'TRUCK_002', 'TRUCK_003', 'TRUCK_004'})
-        self.assertLess(max(e['event_time'] for e in first.values()),
-                        min(e['event_time'] for e in last.values()))
         planner = load_planner({'ROAD_QI_ROUTING_PROFILE': 'proposed-dev'})
         for asset, position in first.items():
             planner._install_jobs('four-truck-test', position, NOW)

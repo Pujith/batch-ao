@@ -75,5 +75,26 @@
     "mandatory": true,
     "default_value": "batch-ao_-road-evidence-v2",
     "about_variable": "Traffic evidence and copied clock output"
+  },
+  {
+    "env_name": "KAFKA_DECISIONS_TOPIC",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "batch-ao_-job-decisions",
+    "about_variable": "Read route recommendations for truck 4"
+  },
+  {
+    "env_name": "KAFKA_CONSUMER_GROUP",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "batch-ao_-simulator-v1",
+    "about_variable": "Dedicated simulator decisions reader"
+  },
+  {
+    "env_name": "ROAD_QI_SIM_SPEEDUP",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "1",
+    "about_variable": "Scenario seconds per real second"
   }
 ]

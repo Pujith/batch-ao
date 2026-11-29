@@ -28,7 +28,7 @@ Updated 29 November 2026. The source can run as its own Condense deployment, ind
 | `KAFKA_SASL_PASSWORD` | Enter privately |
 | `KAFKA_SSL_CA_LOCATION` | Empty |
 
-Condense's built-in title should be `road-qi-simulator`. In this publisher `KAFKA_INPUT_TOPIC` names the raw-position destination. No consumer group is required. Traffic and copied control events go to evidence partition 0. All three topics must already exist. A missing password in a deployed process reports a configuration error rather than waiting for a terminal prompt.
+Condense's built-in title should be `road-qi-simulator`. In this publisher `KAFKA_INPUT_TOPIC` names the raw-position destination. The source reads recommendations using its own consumer label. Traffic and copied control events go to evidence partition 0. All three topics must already exist. A missing password in a deployed process reports a configuration error rather than waiting for a terminal prompt.
 
 ## Lifecycle and scope
 
@@ -38,8 +38,32 @@ The deployed container receives SIGTERM/SIGINT through the normal publisher shut
 
 ## Four-truck feed
 
-The hosted `simulate` role defaults to `sim/scenarios/highway.four-trucks.json`. It generates TRUCK_001 through TRUCK_004 with 60-second departure gaps, allowing all four to overlap on the 4 km corridor during a cycle. Jobs JOB_9921 through JOB_9924 are supplied by the decision worker's `config/jobs.four-trucks.dev.json`. Republish and deploy the updated source and decision-worker images for the fourth vehicle to receive delivery decisions. Topic names and environment declarations are the same.
+The hosted `simulate` role defaults to `sim/scenarios/highway.four-trucks.json`. It generates TRUCK_001 through TRUCK_004 with 60-second gaps for the first three probe trucks. The fourth departs 15 scenario seconds after the probe stream finishes, so the scorer can establish evidence before it reaches the junction. Jobs JOB_9921 through JOB_9924 are supplied by the decision worker's `config/jobs.four-trucks.dev.json`. Republish and deploy the updated source and decision-worker images for the fourth vehicle to receive delivery decisions. The three source output topics stay the same; the additional feedback settings are listed below.
 
 Each position supplies run/trip/event IDs, heavy-vehicle class, device ID, UTC observation time, latitude, longitude, speed, heading, ignition and simulated odometer. Trucks cruise around 90 km/h, slow to around 25 km/h on the synthetic slow segment and recover afterward. The publisher also supplies lifecycle clock events and explicitly synthetic traffic density. Normalization, matching, passes, scores and route/SLA decisions are produced downstream. Fuel consumption, vibration, tyre pressure and measured driver health are not source telemetry in this scenario.
 
-The CLI without the simulate role keeps the original three-truck fixture. An explicit `--scenario sim/scenarios/highway.four-trucks.json` selects four trucks from the terminal too. New hosted cycles have four vehicles; the selected run controls which vehicles the frontend shows. At the beginning of a cycle, trucks appear as they depart, rather than all four appearing immediately.
+The CLI without the simulate role keeps the original three-truck fixture. An explicit `--scenario sim/scenarios/highway.four-trucks.json` selects four trucks from the terminal too. New hosted cycles have four vehicles; the selected run controls which vehicles the frontend shows. Trucks appear as they depart. The fourth starts after the first three have supplied evidence; four simultaneous moving markers are not the goal of this scenario.
+
+## Fourth truck follows the recommendation
+
+The hosted four-truck scenario enables `reroute_fourth`. The first three trucks take the main road and establish independent slowdown evidence. The fourth starts afterward on HW_APPROACH. Before entering the slow segment, the source reads the decisions topic and requires a fresh, active JOB_9924 recommendation for R_B in the same simulation run. It drains queued updates and uses the highest applicable revision. Foreign-run, future, stale and superseded recommendations cannot trigger the turn.
+
+After acceptance, the source logs `sim_route_accepted run=... asset=TRUCK_004 route=R_B` and emits real synthetic GPS positions along DETOUR_1, DETOUR_2, DETOUR_3 and HW_RECOVERY at the explicit 60 km/h demo assumption. The updated matcher uses `config/reference-segments.rerouting.dev.json`, which includes the connected detour. Delivery tracking changes JOB_9924's planned route to R_B when the matched vehicle actually enters the unique alternative; the reason text records the route change. Actual GPS movement and matched segment IDs are the evidence for the map animation.
+
+The detour has unknown road quality. The app's recommendation costs it with an explicit free-flow prior. The demo shows avoiding an observed poor segment, while uncertainty about the alternative remains visible. If no qualifying recommendation arrives within 30 wall-clock seconds at the junction, the source fails with `sim_reroute_recommendation_timeout`. Check decision-worker startup, topic bindings, permissions and same-run road evidence before restarting. The source never fabricates an acceptance to bypass that failure.
+
+### Upgrade and new variables
+
+Import the updated simulator JSON before publishing. It adds:
+
+| Variable | Value |
+| --- | --- |
+| `KAFKA_DECISIONS_TOPIC` | `batch-ao_-job-decisions` |
+| `KAFKA_CONSUMER_GROUP` | `batch-ao_-simulator-v1` |
+| `ROAD_QI_SIM_SPEEDUP` | `1` normally; `10` for an accelerated demo |
+
+Publish one new image and update matcher, passes, scorer and decisions first, then the simulator last. The matching/scoring reference fingerprint changes, so those workers reconstruct retained history under their new configuration. Existing history guards still apply. Keep the normalized history available and check worker startup before starting the source. No new topics are required. The normalizer can use its current image.
+
+Render's backend and the existing frontend already load the detour geometry. Select the new run and JOB_9924, show recommendation R_B, then follow TRUCK_004 onto the detour and show its route-change reason and completed delivery. Preserve the explicit synthetic source label. At normal speed the probe phase takes roughly eight minutes. Speedup 10 compresses that phase to roughly a minute and advances the scenario clock faster than wall time.
+
+Verification covers a full offline chain with genuine planner feedback, all three detour matches, no HW_SLOW traversal by TRUCK_004, route adoption and completed delivery, plus superseded and foreign-run decision rejection. Docker build and hosted rollout remain to be checked in Condense.

@@ -26,5 +26,6 @@
       "length_m": 1000,
       "true_quality": "good"
     }
-  ]
+  ],
+  "reroute_fourth": true
 }

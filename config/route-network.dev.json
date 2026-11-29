@@ -1,5 +1,5 @@
 {
-  "status": "PROPOSED (not validated): synthetic route-only roads. No vehicle drives them in the scenario, so they have no road-quality evidence and routes over them use a flagged free-flow prior.",
+  "status": "PROPOSED synthetic detour geometry. The fourth hosted demo truck can follow these roads after receiving a route recommendation. Detour quality remains unknown until sufficient evidence exists.",
   "geometry_version": "synthetic-highway-v1",
   "segments": [
     {

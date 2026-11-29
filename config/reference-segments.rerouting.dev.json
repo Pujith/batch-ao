@@ -1,0 +1,241 @@
+[
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "e4a2e5972da2660a5b25956a897063fb3fa03a4afc2b9e4976da9a30609fa563",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "HW_APPROACH",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "node-0",
+      "to_node": "node-1",
+      "next_segments": [
+        {
+          "segment_id": "HW_SLOW",
+          "direction_id": "east"
+        },
+        {
+          "segment_id": "DETOUR_1",
+          "direction_id": "east"
+        }
+      ],
+      "road_type": "highway",
+      "length_km": 0.9999986186883992,
+      "polyline": [
+        [
+          12.97,
+          77.59
+        ],
+        [
+          12.97,
+          77.59922864752006
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "1f9940bb7748803632963c47eaace1da98c44f09f6d2f7b99f63d928d3e5dab7",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "HW_SLOW",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "node-1",
+      "to_node": "node-2",
+      "next_segments": [
+        {
+          "segment_id": "HW_RECOVERY",
+          "direction_id": "east"
+        }
+      ],
+      "road_type": "highway",
+      "length_km": 1.9999972370500796,
+      "polyline": [
+        [
+          12.97,
+          77.59922864752006
+        ],
+        [
+          12.97,
+          77.61768594256019
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "9edc8761425fe3b46a8df301a799b3b54d4ea9550d48b63444f9200bc34e1208",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "HW_RECOVERY",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "node-2",
+      "to_node": "node-3",
+      "next_segments": [],
+      "road_type": "highway",
+      "length_km": 0.9999986186899389,
+      "polyline": [
+        [
+          12.97,
+          77.61768594256019
+        ],
+        [
+          12.97,
+          77.62691459008026
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "reference-DETOUR_1",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "DETOUR_1",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "node-1",
+      "to_node": "detour-node-1",
+      "next_segments": [
+        {
+          "segment_id": "DETOUR_2",
+          "direction_id": "east"
+        }
+      ],
+      "road_type": "highway",
+      "length_km": 0.4447797065784902,
+      "polyline": [
+        [
+          12.97,
+          77.59922864752006
+        ],
+        [
+          12.966,
+          77.59922864752006
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "reference-DETOUR_2",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "DETOUR_2",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "detour-node-1",
+      "to_node": "detour-node-2",
+      "next_segments": [
+        {
+          "segment_id": "DETOUR_3",
+          "direction_id": "east"
+        }
+      ],
+      "road_type": "highway",
+      "length_km": 2.0000293904170503,
+      "polyline": [
+        [
+          12.966,
+          77.59922864752006
+        ],
+        [
+          12.966,
+          77.61768594256019
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "event_type": "reference_segment",
+    "event_id": "reference-DETOUR_3",
+    "sim_run_id": "reference-fixture",
+    "producer_id": "configure26-reference",
+    "event_time": "2026-11-28T05:00:00Z",
+    "ingested_at": "2026-11-28T05:00:00Z",
+    "processed_at": "2026-11-28T05:00:00Z",
+    "revision": 1,
+    "segment_id": "DETOUR_3",
+    "direction_id": "east",
+    "payload": {
+      "geometry_version": "synthetic-highway-v1",
+      "coordinate_order": "latitude,longitude",
+      "crs": "EPSG:4326",
+      "from_node": "detour-node-2",
+      "to_node": "node-2",
+      "next_segments": [
+        {
+          "segment_id": "HW_RECOVERY",
+          "direction_id": "east"
+        }
+      ],
+      "road_type": "highway",
+      "length_km": 0.4447797065784902,
+      "polyline": [
+        [
+          12.966,
+          77.61768594256019
+        ],
+        [
+          12.97,
+          77.61768594256019
+        ]
+      ],
+      "gradient_pct": null,
+      "tangent_method": "projected_local_leg"
+    }
+  }
+]

@@ -2,9 +2,13 @@
 
 Added 29 November 2026 (IST), jobs hardcoded the same day. Status: implemented and tested offline with broker doubles and a full synthetic run; **not yet deployed**. The output topic `batch-ao_-job-decisions` exists (one partition, empty at the last read-only check); the Transform below is the remaining owner step. Nothing here moves processing out of Condense: the stage is a Condense worker like the others.
 
+## Route acceptance from movement
+
+In the hosted rerouting demo, the source reads a same-run R_B recommendation before driving TRUCK_004 along the detour. When the decision worker receives a matched observation on a segment that belongs uniquely to the alternative route, it updates the job's planned route. Subsequent route snapshots, deadline assessments and arrival detection use that route; `reason_summary` records the change from R_A to R_B. Route recommendations alone do not update the plan. See [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md#fourth-truck-follows-the-recommendation).
+
 ## Hosted four-truck source
 
-The latest decision worker loads `config/jobs.four-trucks.dev.json`, extending the three original jobs with JOB_9924 for TRUCK_004 (driver DRV_504, deadline 500 seconds after departure). The original three-job configuration remains an offline test fixture. The hosted simulator now defaults to a four-truck scenario, with 60-second departure gaps. Deploy both updated images to show four vehicles with delivery cards; see [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md#four-truck-feed).
+The latest decision worker loads `config/jobs.four-trucks.dev.json`, extending the three original jobs with JOB_9924 for TRUCK_004 (driver DRV_504, deadline 500 seconds after departure). The original three-job configuration remains an offline test fixture. The hosted simulator defaults to three probe trucks departing 60 seconds apart, followed by the fourth truck after the probes finish. Deploy both updated images to show four vehicles with delivery cards; see [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md#four-truck-feed).
 
 ## Clock correction after the first live delivery run
 
@@ -61,7 +65,7 @@ The current fixture windows are relative to each vehicle's first matched positio
 
 For example, a 10:30 deadline gives `on_track` at 10:29:00, `at_risk` at 10:29:01 through 10:30:00, and `late` after 10:30:00. All example times use the same clock.
 
-The contract carries both `delivery_window_start` and `delivery_window_end`. The implemented SLA decision compares against the end. It does not enforce waiting for an early-arrival opening time. Missing or older-than-60-second vehicle positions suppress a new evaluation; the frontend must retain the timestamp of the last decision and handle its freshness. A route suggestion is advisory; it does not change the planned route or reorder stops automatically.
+The contract carries both `delivery_window_start` and `delivery_window_end`. The implemented SLA decision compares against the end. It does not enforce waiting for an early-arrival opening time. Missing or older-than-60-second vehicle positions suppress a new evaluation; the frontend must retain the timestamp of the last decision and handle its freshness. A route suggestion is advisory. A later matched observation on a segment unique to the alternative confirms adoption and updates the planned route. Stop reordering remains outside this implementation.
 
 ### Frontend fields and endpoints
 
@@ -106,11 +110,11 @@ Per job it ranks the candidate routes (spec 5.4) and judges the delivery window 
 - **Cost:** ETA, fuel, wear (unit labelled, never currency), road penalty, SLA term; each divided by a fixed scale, weighted, urgency and cargo multipliers applied. Every number carries its unit and the assumptions behind it.
 - **SLA:** projected arrival against the window end on the scenario clock: `on_track`, `at_risk` (within `sla_buffer_s`), `late`. Alerts are published on status changes only (open, then cleared when back on track or when the job arrives). Arrival ends the job and publishes its outcome.
 
-All parameters are in `config/routing.dev.json` and are **PROPOSED, not validated** (`config/routing.json` is the all-null production profile and the stage refuses to start with it). `config/route-network.dev.json` adds three route-only detour roads (DETOUR_1 to DETOUR_3) that no simulated vehicle drives: they have no road-quality evidence, so a route over them is costed with the flagged prior and the reason text says "low confidence". The matcher and its reference bundle are unchanged.
+All parameters are in `config/routing.dev.json` and are **PROPOSED, not validated** (`config/routing.json` is the all-null production profile and the stage refuses to start with it). `config/route-network.dev.json` defines DETOUR_1 to DETOUR_3. The hosted fourth truck can follow them after recommendation feedback; the matcher loads their connected geometry from `config/reference-segments.rerouting.dev.json`. With fewer than three independent supporting vehicles on the detour, its quality remains unknown and the flagged prior is used.
 
 ## Behaviour you should expect (honest limits)
 
-- The synthetic scenario has three trucks and a run only gets RQI after three independent passes, so inside one run the observed-speed path appears late. Most early estimates use the vehicle's live speed plus the prior. The slow stretch still makes the first truck late as soon as it enters it (live speed about 25 km/h).
+- The original offline scenario has three trucks and a run only gets RQI after three independent passes, so inside that fixture the observed-speed path appears late. The hosted scenario delays a fourth truck to let it use this evidence. Most early estimates use the vehicle's live speed plus the prior. The slow stretch still makes the first truck late as soon as it enters it (live speed about 25 km/h).
 - Offline result of the whole chain (1,108 positions, three jobs): JOB_9921 raises a critical alert when its truck enters HW_SLOW, then clears on arrival with outcome "late"; JOB_9922 stays on track; JOB_9923 raises a warning. Statuses depend on the fixture windows and are not customer data.
 - State is rebuilt on every start from the retained input topics; history before the start offsets publishes nothing, so a restart does not re-flood. A job's window counts from its vehicle's first matched position, so a rebuild that no longer has that position would shift the window; with 30-minute retention a restart within one run is safe, a restart long after the run is not meaningful anyway.
 - At least once, no offset commits, one replica. Outputs are upserted downstream by (run, job) with the greatest revision; revisions come from the scenario clock so replays reproduce them.

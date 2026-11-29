@@ -78,12 +78,14 @@ def clock_event(run_id, sequence, scenario_now, lifecycle, speedup, allowed_late
 
 def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, speedup, stop,
                   allowed_lateness_s=5, finalization_delay_s=10, monotonic=time.monotonic,
-                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record, evidence_topic=None):
+                  now=lambda: utc_text(datetime.now(timezone.utc)), send=publish_record, evidence_topic=None, route_reader=None):
     if not math.isfinite(speedup) or speedup <= 0:
         raise ValueError('speedup must be finite and positive')
     if (not math.isfinite(allowed_lateness_s) or allowed_lateness_s < 0
             or not math.isfinite(finalization_delay_s) or finalization_delay_s < allowed_lateness_s):
         raise ValueError('invalid finalization bounds')
+    if config.get('reroute_fourth') and route_reader is None:
+        raise ValueError('sim_reroute_decisions_reader_required')
     c = deepcopy(config)
     c['start_time'] = utc_text(start)
     check_config(c)
@@ -105,7 +107,10 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
         # Explicit synthetic closed-world upper bound, not observed fleet density.
         # At most vehicle_count scenario vehicles can occupy any segment. This
         # feed uses no true_quality values or slowdown labels.
-        generated = list(positions(c, seed, run_id, now()))
+        traffic_config = deepcopy(c)
+        if c.get('reroute_fourth'):
+            traffic_config['vehicle_count'] = 3
+        generated = list(positions(traffic_config, seed, run_id, now()))
         end = utc_text(datetime.fromisoformat(generated[-1]['event_time']) + timedelta(seconds=c['sample_interval_s']))
         for ref in public_segments(c):
             stamp=now(); segment=ref['segment_id']; direction=ref['direction_id']
@@ -120,7 +125,18 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
     control('started')
     LOG.info('sim_cycle_started run=%s speedup=%s', run_id, speedup)
     try:
-        for event in positions(c, seed, run_id, now()):
+        if c.get('reroute_fourth'):
+            from sim.reroute import rerouting_positions
+            def choose(run, at_time, stopped):
+                route = route_reader.choose(run, at_time, stopped)
+                if stopped.is_set():
+                    raise PublishStopped()
+                LOG.info('sim_route_accepted run=%s asset=TRUCK_004 route=%s', run, route)
+                return route
+            stream = rerouting_positions(c, seed, run_id, now(), choose, stop, now)
+        else:
+            stream = positions(c, seed, run_id, now())
+        for event in stream:
             target = deadline_origin + (datetime.fromisoformat(event['event_time']) - start).total_seconds() / speedup
             if stop.wait(max(0, target - monotonic())):
                 raise PublishStopped()
@@ -155,7 +171,7 @@ def main():
     parser.add_argument('--scenario', type=Path)
     parser.add_argument('--run-label', default='road-demo')
     parser.add_argument('--seed', type=int, default=42)
-    parser.add_argument('--speedup', type=float, default=1)
+    parser.add_argument('--speedup', type=float, default=os.environ.get('ROAD_QI_SIM_SPEEDUP', '1'))
     parser.add_argument('--cycles', type=int, default=0, help='0 = continuous, positive = finite cycles')
     parser.add_argument('--allowed-lateness-s', type=float, default=5, help='PROPOSED dev clock bound')
     parser.add_argument('--finalization-delay-s', type=float, default=10, help='PROPOSED dev clock bound')
@@ -174,6 +190,7 @@ def main():
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda signum, frame: stop.set())
     producer = None
+    route_reader = None
     try:
         check_resources(env, ('KAFKA_INPUT_TOPIC', 'KAFKA_CONTROL_TOPIC'))
         if env['KAFKA_INPUT_TOPIC'] == env['KAFKA_CONTROL_TOPIC']:
@@ -194,13 +211,16 @@ def main():
         scenario_name = 'highway.four-trucks.json' if env.get('ROAD_QI_STAGE') == 'simulate' else 'highway.json'
         scenario = json.loads(args.scenario.read_text() if args.scenario else files('sim').joinpath('scenarios', scenario_name).read_text())
         check_config(scenario)
+        if scenario.get('reroute_fourth'):
+            from sim.reroute import DecisionReader
+            route_reader = DecisionReader(env, config)
         label = args.run_label + '-' + uuid.uuid4().hex[:12]
         cycle, start = 0, datetime.now(timezone.utc)
         while not stop.is_set() and (args.cycles == 0 or cycle < args.cycles):
             cycle += 1
             _, end = publish_cycle(scenario, producer, env['KAFKA_INPUT_TOPIC'], env['KAFKA_CONTROL_TOPIC'],
                                    f'{label}-{cycle:06d}', start, args.seed, args.speedup, stop,
-                                   args.allowed_lateness_s, args.finalization_delay_s, evidence_topic=evidence_topic)
+                                   args.allowed_lateness_s, args.finalization_delay_s, evidence_topic=evidence_topic, route_reader=route_reader)
             # Accelerated scenario time never jumps backwards between cycles.
             start = max(datetime.now(timezone.utc), end + timedelta(seconds=scenario['sample_interval_s']))
     except PublishStopped:
@@ -211,6 +231,8 @@ def main():
             LOG.error('%s', error)
         raise SystemExit(1)
     finally:
+        if route_reader is not None:
+            route_reader.close()
         if producer is not None:
             producer.flush(12)
 
