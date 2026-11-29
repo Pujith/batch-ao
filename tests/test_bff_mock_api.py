@@ -208,6 +208,19 @@ class KafkaModeUnavailableTests(unittest.TestCase):
         self.assertEqual(d['stages'], [])
         self.assertIn('bff', d)
 
+    def test_demo_flag_serves_synthetic_data_per_request_only(self):
+        demo = self.client.get('/api/jobs?demo=1').json()
+        self.assertTrue(demo['available'])
+        self.assertEqual(demo['meta']['source'], 'mock')
+        self.assertGreater(len(demo['jobs']), 0)
+        self.assertGreater(self.client.get('/api/metrics?demo=1').json()['vehicles_live'], 0)
+        # the flag never sticks: the next request without it is live (and honestly empty) again
+        live = self.client.get('/api/jobs').json()
+        self.assertFalse(live['available'])
+        self.assertNotEqual(live['meta']['source'], 'mock')
+        self.assertEqual(self.client.get('/api/metrics').json()['vehicles_live'], 0)
+        self.assertEqual(self.client.get('/api/jobs?demo=0').json()['meta']['source'], live['meta']['source'])
+
 
 if __name__ == '__main__':
     unittest.main()

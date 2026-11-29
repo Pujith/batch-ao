@@ -19,12 +19,13 @@ import math
 import os
 import time
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from api import ops
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -369,8 +370,26 @@ def meta(now: datetime) -> dict[str, Any]:
             "has_data": True, "capabilities": CAPS}
 
 
+# Demo mode: a request with ?demo=1 is answered from the built-in synthetic fixtures even when the API reads Kafka,
+# so first-time visitors see every feature populated and moving. The flag is per request; nothing is written or stored.
+_DEMO: ContextVar[bool] = ContextVar("demo", default=False)
+
+
+def _live() -> bool:
+    return SOURCE == "kafka" and not _DEMO.get()
+
+
+@app.middleware("http")
+async def demo_switch(request: Request, call_next):
+    token = _DEMO.set(request.query_params.get("demo") == "1")
+    try:
+        return await call_next(request)
+    finally:
+        _DEMO.reset(token)
+
+
 def _meta() -> dict[str, Any]:
-    return STORE.meta() if SOURCE == "kafka" else meta(_now())
+    return STORE.meta() if _live() else meta(_now())
 
 
 @app.get("/healthz")
@@ -390,7 +409,7 @@ def runs() -> list[dict[str, Any]]:
 
 @app.get("/api/segments")
 def segments() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return {"meta": STORE.meta(), "segments": STORE.segments()}
     now = _now()
     return {"meta": meta(now), "segments": seg_response(now)}
@@ -398,7 +417,7 @@ def segments() -> dict[str, Any]:
 
 @app.get("/api/segments/{segment_id}")
 def segment(segment_id: str) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         found = STORE.segment(segment_id)
     else:
         found = next((s for s in seg_response(_now()) if s["segment_id"] == segment_id), None)
@@ -409,7 +428,7 @@ def segment(segment_id: str) -> dict[str, Any]:
 
 @app.get("/api/hazards")
 def get_hazards() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return {"meta": STORE.meta(), "hazards": []}  # hazard stage not deployed
     now = _now()
     f = fleet(now)
@@ -426,7 +445,7 @@ def get_hazards() -> dict[str, Any]:
 
 @app.get("/api/vehicles")
 def vehicles() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return {"meta": STORE.meta(), "vehicles": STORE.vehicles()}
     now = _now()
     return {"meta": meta(now), "vehicles": fleet(now)}
@@ -434,7 +453,7 @@ def vehicles() -> dict[str, Any]:
 
 @app.get("/api/alerts")
 def get_alerts() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return {"meta": STORE.meta(), "alerts": STORE.alerts()}  # delivery alerts only; no hazard stage yet
     now = _now()
     return {"meta": meta(now), "alerts": alerts(now)}
@@ -442,7 +461,7 @@ def get_alerts() -> dict[str, Any]:
 
 @app.get("/api/metrics")
 def metrics() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return STORE.metrics()
     now = _now()
     recs = [rqi_record(s["segment_id"], now) for s in SEGMENTS]
@@ -463,7 +482,7 @@ def metrics() -> dict[str, Any]:
 # Driver (no auth; vehicle chosen by query for the demo)
 @app.get("/api/driver/me")
 def driver_me(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         found = STORE.driver_me(vehicle)
         if found is None:
             raise HTTPException(404, "vehicle not live")
@@ -484,7 +503,7 @@ def driver_me(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
 
 @app.get("/api/driver/alerts")
 def driver_alerts(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return {"meta": STORE.meta(), "alerts": [a for a in STORE.alerts() if a["asset_id"] == vehicle]}
     now = _now()
     return {"meta": meta(now), "alerts": [a for a in alerts(now) if a["asset_id"] == vehicle]}
@@ -492,11 +511,13 @@ def driver_alerts(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
 
 @app.get("/api/stream")
 async def stream(vehicle: str | None = None) -> StreamingResponse:
+    live = _live()  # fixed for the life of this connection
+
     async def gen():
         seq = 0
         while True:
             seq += 1
-            if SOURCE == "kafka":
+            if live:
                 mine = [a for a in STORE.alerts() if vehicle is None or a["asset_id"] == vehicle]
                 payload = {"seq": seq, "meta": STORE.meta(), "vehicles": STORE.vehicles(), "alerts": mine}
             else:
@@ -527,7 +548,7 @@ def _job(job_id: str) -> tuple[datetime, dict[str, Any]]:
 
 @app.get("/api/jobs")
 def get_jobs() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         if not STORE.decisions_enabled():
             return _unavailable("route cost and delivery SLA", jobs=[])
         return {"meta": STORE.meta(), "available": True, "jobs": STORE.jobs_view()}
@@ -537,7 +558,7 @@ def get_jobs() -> dict[str, Any]:
 
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         found = STORE.job(job_id) if STORE.decisions_enabled() else None
         if found is None:
             raise HTTPException(404, "unknown job, or the route and SLA stage is not deployed")
@@ -548,7 +569,7 @@ def get_job(job_id: str) -> dict[str, Any]:
 
 @app.get("/api/jobs/{job_id}/routes")
 def get_job_routes(job_id: str) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         found = STORE.job(job_id) if STORE.decisions_enabled() else None
         if found is None:
             raise HTTPException(404, "unknown job, or the route and SLA stage is not deployed")
@@ -561,7 +582,7 @@ def get_job_routes(job_id: str) -> dict[str, Any]:
 
 @app.get("/api/vehicles/{asset_id}/health")
 def get_health(asset_id: str) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         raise HTTPException(404, "health stage not deployed")
     now = _now()
     h = ops.mock_health(WORLD, now, asset_id)
@@ -572,7 +593,7 @@ def get_health(asset_id: str) -> dict[str, Any]:
 
 @app.get("/api/vehicles/{asset_id}/wear")
 def get_wear(asset_id: str) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         raise HTTPException(404, "health stage not deployed")
     now = _now()
     h = ops.mock_health(WORLD, now, asset_id)
@@ -583,7 +604,7 @@ def get_wear(asset_id: str) -> dict[str, Any]:
 
 @app.get("/api/maintenance")
 def get_maintenance() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return _unavailable("vehicle health", alerts=[], vehicles=[])
     now = _now()
     hs = [ops.mock_health(WORLD, now, a) for a in ops._HEALTH]
@@ -595,7 +616,7 @@ def get_maintenance() -> dict[str, Any]:
 
 @app.get("/api/idle")
 def get_idle() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return _unavailable("idle and fuel waste", rows=[])
     now = _now()
     return {"meta": meta(now), "available": True, **ops.mock_idle(WORLD, now)}
@@ -605,13 +626,13 @@ def get_idle() -> dict[str, Any]:
 def get_truth() -> dict[str, Any]:
     if not TRUTH:
         return _unavailable("simulator truth", rows=[])
-    segs = STORE.segments() if SOURCE == "kafka" else seg_response(_now())
+    segs = STORE.segments() if _live() else seg_response(_now())
     return {"meta": _meta(), "available": True, **ops.truth_panel(segs, TRUTH)}
 
 
 @app.get("/api/pipeline-health")
 def get_pipeline_health() -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         k = STORE.meta()["kafka"]
         return {"meta": STORE.meta(), "available": True, "bff": k, "stages": [],
                 "note": "Per-stage counts live in the Condense logs; the BFF only sees what it consumes."}
@@ -626,7 +647,7 @@ def get_pipeline_health() -> dict[str, Any]:
 # Driver views
 @app.get("/api/driver/job")
 def driver_job(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         if not STORE.decisions_enabled():
             return _unavailable("route cost and delivery SLA", job=None)
         return {"meta": STORE.meta(), "available": True, "job": STORE.driver_job(vehicle)}
@@ -637,7 +658,7 @@ def driver_job(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
 
 @app.get("/api/driver/vehicle")
 def driver_vehicle(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
-    if SOURCE == "kafka":
+    if _live():
         return _unavailable("vehicle health and idle", health=None, idle=None, alerts=[])
     now = _now()
     h = ops.mock_health(WORLD, now, vehicle)
