@@ -1,5 +1,7 @@
 # Frontend deployment handoff (Vercel)
 
+Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). That walkthrough assumes Phase 2 and Phase 3 are deployed at the project owner's request; the status tables below retain their last verified implementation and deployment evidence.
+
 Written 29 November 2026 (IST) for the teammate who will deploy the web dashboard and the driver PWA, working with ChatGPT. Read this file first, then [FRONTEND.md](FRONTEND.md); the Phase 2 pipeline stage is in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and the overall picture in [TEAM_HANDOFF.md](TEAM_HANDOFF.md). Everything here describes the repository as it is; items marked **unverified** have not been tested anywhere.
 
 ## 1. What you are deploying

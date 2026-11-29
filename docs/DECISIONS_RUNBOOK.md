@@ -2,6 +2,78 @@
 
 Added 29 November 2026 (IST), jobs hardcoded the same day. Status: implemented and tested offline with broker doubles and a full synthetic run; **not yet deployed**. The output topic `batch-ao_-job-decisions` exists (one partition, empty at the last read-only check); the Transform below is the remaining owner step. Nothing here moves processing out of Condense: the stage is a Condense worker like the others.
 
+## Delivery time-window pipeline
+
+For this walkthrough, Phase 2 and Phase 3 are assumed deployed, as requested by the project owner. This is an operating assumption for the walkthrough. The implementation and deployment status recorded above describe the last verified state.
+
+Delivery decisions run in the existing `road-qi-decisions` Transform with `ROAD_QI_STAGE=decide`. Route ranking and delivery-window evaluation share that worker and its output topic. Phase 3 vehicle health, maintenance and idle views can operate alongside it; the current decision worker has inputs for matched positions and RQI only. Integrating Phase 3 telemetry into ETA or maintenance-based route eligibility requires an additional input contract and implementation.
+
+```mermaid
+flowchart TD
+    P[Matched vehicle positions] --> D[Delivery decision worker]
+    R[Road scores and observed speeds] --> D
+    J[Delivery jobs and candidate routes] --> D
+    D --> T[Job decisions topic]
+    T --> B[Backend projection]
+    B --> F[Fleet deliveries and routes]
+    B --> M[Driver delivery and delay cards]
+```
+
+### Processing sequence
+
+1. The simulator writes raw GPS positions to `batch-ao_-positions`. Normalization, matching and scoring provide the existing matched-position and RQI streams.
+2. The decision worker reads `batch-ao_-positions-matched-scoring` and `batch-ao_-rqi-segments`. Its job definitions come from `config/jobs.dev.json`. Each truck's first matched position creates its delivery job for that simulation run.
+3. The worker calculates travel time for the remaining route and adds the job's remaining dwell time. It uses the scenario clock so accelerated simulation can be compared consistently with the delivery deadline. Position-driven evaluations normally run every `eval_interval_s` (currently 10 scenario seconds); changed job or road evidence can trigger an earlier evaluation. Arrival is checked on each position.
+4. It compares projected arrival with the job's deadline and the configured 60-second buffer, ranks the remaining route candidates, and generates a suggestion when another candidate improves SLA status.
+5. It writes `route_costs` snapshots and `alert` lifecycle events to `batch-ao_-job-decisions`, keyed by `job_id`. Consumers distinguish these two event types and project their latest revisions within the selected simulation run.
+6. The BFF consumes that topic through `KAFKA_DECISIONS_TOPIC`. The manager sees the delivery board, route comparison and delay alerts. The driver sees the assigned job, recommended route, ETA and warning through the driver endpoints.
+7. Arrival within 30 metres of the planned route's end completes the job, records the actual delivery outcome, clears any open delay alert and ends route evaluation for that job.
+
+### Window settings and exact decisions
+
+The current fixture windows are relative to each vehicle's first matched position in its run.
+
+| Job | Vehicle | Delivery deadline after departure |
+| --- | --- | --- |
+| `JOB_9921` | `TRUCK_001` | 330 seconds (5 minutes 30 seconds) |
+| `JOB_9922` | `TRUCK_002` | 500 seconds (8 minutes 20 seconds) |
+| `JOB_9923` | `TRUCK_003` | 420 seconds (7 minutes) |
+
+| Decision | Current rule |
+| --- | --- |
+| `on_track` | Projected arrival is at least 60 seconds before the deadline |
+| `at_risk` | Projected arrival is later than deadline minus 60 seconds and at or before the deadline |
+| `late` | Projected arrival is after the deadline |
+| `unknown` | No remaining route can be evaluated |
+| Completed delivery | Arrival at or before the deadline is on time; arrival after it is late |
+
+For example, a 10:30 deadline gives `on_track` at 10:29:00, `at_risk` at 10:29:01 through 10:30:00, and `late` after 10:30:00. All example times use the same clock.
+
+The contract carries both `delivery_window_start` and `delivery_window_end`. The implemented SLA decision compares against the end. It does not enforce waiting for an early-arrival opening time. Missing or older-than-60-second vehicle positions suppress a new evaluation; the frontend must retain the timestamp of the last decision and handle its freshness. A route suggestion is advisory; it does not change the planned route or reorder stops automatically.
+
+### Frontend fields and endpoints
+
+Paths below are relative to the Kafka event. The BFF maps these into the API response types described in [FRONTEND.md](FRONTEND.md).
+
+| Frontend feature | Decision event fields | API |
+| --- | --- | --- |
+| Manager delivery board | `payload.job`, `payload.sla.status`, `payload.sla.projected_arrival`, `payload.sla.delay_estimate_s` | `/api/jobs`, `/api/jobs/{id}` |
+| Route comparison and selection advice | `payload.routes`, `payload.recommended_route_id`, `payload.reason_summary` | `/api/jobs/{id}/routes` |
+| Manager delay feed | `alert` events with `payload.alert_type=sla_risk` and `payload.status` open/cleared | `/api/alerts` |
+| Driver delivery and recommendation | Assigned vehicle's projected job and routes | `/api/driver/job?vehicle=TRUCK_001` |
+| Driver delay warning | Assigned vehicle's projected alerts | `/api/driver/alerts?vehicle=TRUCK_001` |
+| At-risk summary | Active job statuses projected by the BFF | `/api/metrics` |
+
+With Phase 2 assumed deployed, verify that the deployed backend has `KAFKA_DECISIONS_TOPIC=batch-ao_-job-decisions`. [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) distinguishes the Vercel mock API from a continuously running Kafka reader. The live frontend needs a backend projection fed by that reader. A Vercel mock deployment serves fixture decisions even when the Condense worker is running.
+
+### Demonstrate the delivery decision
+
+1. Keep the decisions worker running, then start a fresh evidence-enabled simulator run using [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md). Startup replay rebuilds state silently; fresh inputs trigger published decisions.
+2. Select that exact run in the manager dashboard. Open `JOB_9921`, show its delivery deadline and projected arrival, then follow its truck into `HW_SLOW`.
+3. Show its SLA change and delay alert. Open the route comparison to explain the recommendation and assumptions about detour roads.
+4. Open the driver page for `TRUCK_001` and show the same job and delay warning. Phase 3 vehicle information remains available in its own views under the deployment assumption above.
+5. At arrival, show the completed job and delivery outcome. Compare `JOB_9922`, whose wider fixture deadline should keep it on track, with the tighter windows. The existing offline fixture verification records a late outcome for `JOB_9921` and a warning for `JOB_9923`.
+
 ## What it does
 
 `road-qi-decisions` (`ROAD_QI_STAGE=decide`) reads two existing topics and writes one new topic:

@@ -1,5 +1,7 @@
 # Frontend, API and package structure
 
+Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). That walkthrough assumes Phase 2 and Phase 3 are deployed at the project owner's request; the status tables below retain their last verified implementation and deployment evidence.
+
 Updated 29 November 2026 (IST). Covers `web/` (fleet manager dashboard), `mobile/` (driver PWA), `shared/` (code and design tokens used by both) and `api/` (the BFF). Deployment steps are in [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md). The data feeds and exact JSON paths are in [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md); the visual rules are in [../DESIGN.md](../DESIGN.md).
 
 ## What exists (Phases 1 to 3; only Phase 1 has real data)
