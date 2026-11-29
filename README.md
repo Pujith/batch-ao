@@ -1,69 +1,73 @@
-# Road QI
+# Batch-AO (Road QI)
 
-Real-time road and route insights for fleet operators and individual vehicle owners, built for Configure26. Synthetic vehicle observations flow through Condense to road-quality indications, route comparisons and delivery alerts, then through a Render FastAPI backend to the Vercel dashboard and driver PWA.
+**The fleet is the sensor.** Batch-AO (Road QI) infers road quality from how vehicles actually drive, then uses it to pick better routes and warn drivers in real time.
 
-Start with [team handoff](docs/TEAM_HANDOFF.md), [AI context](docs/AI_CONTEXT.md) and [status](docs/STATUS.md). Current rerouting baseline is `afd69ae`; latest Condense image rollout remains to be verified.
+Built for **Configure 2026** (Condense x Bosch MPS) by team `batch-ao`.
 
-## Demo flow
+![Batch-AO (Road QI) dashboard](web/public/landing/web-dashboard.png)
 
-Three trucks traverse a synthetic 4 km corridor and provide independent slowdown evidence. TRUCK_004 departs afterward. Its source reads a real route recommendation from the decision worker, then generates positions on the recommended detour. Matching confirms the movement and delivery tracking updates the selected route. Detour quality remains unknown while support is insufficient.
+## For the judges
 
-Deploy the continuous source with [SIMULATOR_RUNBOOK.md](docs/SIMULATOR_RUNBOOK.md), using the [populated source JSON](deploy/condense/road-qi-simulator-variables.json). The source runs independently of the Condense IDE. Update matcher, passes, scorer and decisions before starting the latest simulator image. Existing output topics are reused.
+| | |
+|---|---|
+| Live dashboard | https://road-qi.vercel.app/ (no login; use **Exit demo** for live mode) |
+| Backend health | https://road-qi-backend.onrender.com/healthz and `/api/meta` (message age in seconds) |
+| Condense | Six workers, all topics prefixed `batch-ao_` (see [topic guide](docs/TOPICS_AND_FRONTEND.md)) |
+| Demo walkthrough | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
+| AI tool disclosure | [docs/AI_USAGE.md](docs/AI_USAGE.md) |
+| Licence | [MIT](LICENSE) |
 
-## Components
+## Problem
+
+Routing picks the fastest road on the map and ignores the road surface. Bad roads cause delays, vehicle wear and cargo damage, and fleet managers only find out after a late delivery.
+
+## Solution
+
+Vehicles stream GPS through Condense. Batch-AO matches each position to a road segment, aggregates independent vehicle passes, and scores every segment (road quality index, confidence, support). A decision worker compares routes using that score and flags deliveries at risk. It is a closed loop: the recommended detour changes where the next truck drives, and that drive produces new evidence.
+
+- **Manager dashboard:** road segments, route comparison, delivery alerts, live map.
+- **Driver app (PWA):** plain-language warning such as "Bad road ahead".
+- **No map vendor or road sensor needed.**
+
+![Driver app](web/public/landing/driver-app.png)
+
+## Architecture
+
+![Batch-AO (Road QI) system architecture](docs/architecture.png)
 
 | Component | Location | Hosting |
-| --- | --- | --- |
-| Source and normalization/matching/pass/scoring/decision workers | sim/, adapters/condense/, core/ | Condense |
-| Contracts and scenario/configuration | schemas/, config/, sim/scenarios/ | Bundled with workers |
-| FastAPI read-side backend | api/ | Render |
-| Manager dashboard and driver PWA | web/, mobile/, shared/ | Vercel |
+|---|---|---|
+| Source and workers | `sim/`, `adapters/condense/`, `core/` | Condense |
+| Contracts and config | `schemas/`, `config/` | Bundled with workers |
+| Read-side API | `api/` | Render |
+| Dashboard and driver PWA | `web/`, `mobile/`, `shared/` | Vercel |
 
-The backend consumes rqi-segments for roads, positions-matched-scoring for vehicles and job-decisions for delivery/route/alert views. Every Kafka name uses the assigned batch-ao_- prefix. [Topic and frontend guide](docs/TOPICS_AND_FRONTEND.md) records the exact names, fields, current bindings and older test topics.
+## Demo
 
-## Local commands
+Three trucks drive a synthetic 4 km corridor and slow down on a poor stretch. Three independent vehicles agree, so the segment scores low with rising confidence. The routing engine recommends a detour, and a fourth truck reads that recommendation and takes it. Matching confirms the movement and the delivery job updates. Detour quality stays "unknown" until enough vehicles support it.
 
-Use an isolated Python environment from the repository root.
+## Run it
 
 ```sh
 python3 -m pip install '.[kafka]'
 python3 -m pip install -r api/requirements.txt httpx
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests          # 132 tests at the rerouting baseline
+
+BFF_SOURCE=mock uvicorn api.main:app --port 8000   # no Kafka needed
+npm --prefix web install && npm --prefix web run dev
+npm --prefix mobile install && npm --prefix mobile run dev
 ```
 
-Offline three-truck fixture generation writes to a new output directory.
+Live mode uses `BFF_SOURCE=kafka` with the bindings in [.env.example](.env.example). Never commit real credentials. Hosted simulator setup: [SIMULATOR_RUNBOOK.md](docs/SIMULATOR_RUNBOOK.md).
 
-```sh
-python3 -m sim.generate --run-id highway-demo-001 --seed 42 --output-dir sim/output/highway-demo-001
-```
+## Data and honesty notes
 
-Outputs are positions.jsonl, segments.jsonl, evaluation-only ground_truth.jsonl and manifest.json. Ground truth never enters the inference topics.
+- **All data is synthetic.** Ground truth is written only for evaluation and never enters the inference topics.
+- Road scores are speed-based and proposed; they need real-road validation.
+- Health, idle and hazard views use built-in demo fixtures (`?demo=1`), not live telemetry.
+- Not yet verified: latest hosted rerouting rollout, PWA offline mode, long-running load and recovery. The backend keeps in-memory state; durable checkpoints are future work.
+- Details: [STATUS](docs/STATUS.md) and [open items](docs/OPEN_ITEMS.md).
 
-For a terminal publisher, configure the assigned Kafka connection/authentication, raw/control/evidence topics and run `python -m sim.publish --cycles 1 --speedup 10`. The hosted source additionally reads job-decisions for controlled diversion; see its runbook for all variables. CLI default fixtures remain three-truck inputs; the hosted simulate role selects the four-truck feedback scenario.
+## More documentation
 
-```sh
-BFF_SOURCE=mock uvicorn api.main:app --host 0.0.0.0 --port 8000
-npm --prefix web install
-npm --prefix web run dev
-npm --prefix mobile install
-npm --prefix mobile run dev
-```
-
-For live backend mode use BFF_SOURCE=kafka and the processed-topic bindings in [.env.example](.env.example). Keep secrets in ignored local files or host environment settings. Render uses one Uvicorn worker. The API can run without web/dist; the frontend build is hosted separately.
-
-The frontend's normal view uses the configured backend. Its Try demo / ?demo=1 mode requests built-in synthetic fixtures. Use Exit demo for the live Condense demonstration. Health/maintenance/idle/hazard UI fixtures do not establish live telemetry processing.
-
-## Verification and limits
-
-132 local tests passed at the rerouting baseline. Live evidence confirms the earlier normalization/matching/pass/RQI/decision chain and Render Kafka ingestion. Docker/latest hosted rerouting, PWA offline behavior and long-running load/recovery remain to be verified. Proposed speed-only scores and cost parameters need real-road validation.
-
-Matching/scoring reconstruction requires complete retained offset-zero history and fixed partition layout, with a 100000-record input budget per partition. The backend keeps in-memory projections. Durable checkpoints/outbox, full watermarks/late corrections and real health/vibration integrations remain future work.
-
-## Documentation
-
-- [Simulator](docs/SIMULATOR_RUNBOOK.md), [delivery decisions](docs/DECISIONS_RUNBOOK.md), [scoring](docs/SCORING_RUNBOOK.md) and [streaming/recovery](docs/STREAMING_RUNBOOK.md).
-- [Frontend architecture](docs/FRONTEND.md), [Render/Vercel deployment](docs/FRONTEND_DEPLOYMENT_HANDOFF.md) and [design](DESIGN.md).
-- [Condense mapping](docs/CONDENSE_MAPPING.md), [budgets](docs/CONNECTOR_BUDGET.md), [contracts/matching](docs/CONTRACTS_AND_MATCHING.md) and [technology stack](docs/TECH_STACK.md).
-- [Open items](docs/OPEN_ITEMS.md), [AI usage](docs/AI_USAGE.md) and [accepted build specification](docs/CONFIGURE26_BUILD_SPEC.md).
-
-All scenario data is synthetic. Existing samples under data/ are reference material. Dependency, template and AI assistance disclosures are recorded in the project documentation.
+[Scoring](docs/SCORING_RUNBOOK.md) · [Decisions](docs/DECISIONS_RUNBOOK.md) · [Streaming and recovery](docs/STREAMING_RUNBOOK.md) · [Frontend](docs/FRONTEND.md) · [Deployment](docs/FRONTEND_DEPLOYMENT_HANDOFF.md) · [Tech stack](docs/TECH_STACK.md) · [Build spec](docs/CONFIGURE26_BUILD_SPEC.md)
