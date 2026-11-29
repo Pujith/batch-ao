@@ -39,7 +39,7 @@ class Producer:
         self.events = []
         self.fail = fail
 
-    def produce(self, topic, key, value, on_delivery):
+    def produce(self, topic, key, value, on_delivery, **kwargs):
         self.events.append((topic, key, json.loads(value)))
         if not self.fail: on_delivery(None, None)
 

@@ -1,8 +1,12 @@
+# Two-partition evidence update
+
+The previous single-partition-topic requirement has been removed. Keep existing `batch-ao_-road-evidence` with **2 partitions**; do not delete/recreate it solely to reduce the count. Deploy the updated passes/rqi image and update the IDE publisher code: all evidence writers explicitly select partition **0**, leaving partition 1 idle. RQI rejects evidence outside partition 0 rather than splitting aggregation state. Retention/history prerequisites remain unchanged. If an older writer already wrote to partition 1, the guard stops startup; inspect that history before an explicitly authorized fresh test-stream reset.
+
 # Pass aggregation and RQI demo — 29 November 2026
 
 ## What this adds
 
-Two new runtime roles in the same image: `passes` reads asset-keyed matched positions and emits directed pass observations; `rqi` reads one ordered evidence stream containing those observations, explicit synthetic traffic and simulation clocks. RQI outputs are keyed by segment. Core inference stays inside Condense. Normalization and matching behavior are unchanged. No dashboard/API is included in this commit.
+Two new runtime roles in the same image: `passes` reads asset-keyed matched positions and emits directed pass observations; `rqi` reads one ordered evidence stream pinned to partition 0 containing those observations, explicit synthetic traffic and simulation clocks. RQI outputs are keyed by segment. Core inference stays inside Condense. Normalization and matching behavior are unchanged. No dashboard/API is included in this commit.
 
 Production parameter values in `config/scoring.json` are null. Both workers require `ROAD_QI_SCORING_PROFILE=proposed-dev`; every usable value is in `config/scoring.dev.json`, version PROPOSED-scoring-dev-v1. These are development proposals, not ratified physical road thresholds.
 
@@ -22,7 +26,7 @@ Publish the updated shared image as the next unused version. The repository Dock
 | Topic | Partitions | Retention |
 | --- | --- | --- |
 | `batch-ao_-positions-matched-scoring` | 2 | Request/verify 24 hours |
-| `batch-ao_-road-evidence` | **1** | Request/verify 24 hours |
+| `batch-ao_-road-evidence` | 2 supported (all evidence pinned to 0) | Request/verify 24 hours |
 | `batch-ao_-rqi-segments` | 2 | Suitable demo retention; request 24 hours for inspection |
 
 Only the organizers can change retention in the observed workspace. Their earlier change to normalized does not establish retention for these topics. Keep existing normalized input and its 24-hour setting. Do not delete existing topics to install this increment. If retained history is available on matched-v2, it can replace matched-scoring everywhere below; no duplicate matched topic is then needed. Inventory old topics too.
@@ -73,7 +77,7 @@ Stops are excluded from moving statistics and coverage; stop time remains in ela
 
 Transient unmatched observations are omitted; long gaps split partial passes. Pending passes close on observed segment exit, long observed gap, or configured terminal progress (terminal outputs marked partial). No wall-clock session timeout/late revision processor is implemented. Unobserved short segments are not invented. Partials need adequate moving coverage; partial recovery passes cannot clear a prior problem. Reference history excludes slow candidates, partial passes and supported climbs. Initial unsupported baseline remains unknown rather than using 90 km/h as a default.
 
-Single evidence partition is an intentional bounded demo constraint for ordered cross-vehicle aggregation. Source clocks and traffic can arrive before derived passes; late arriving evidence reevaluates stored passes. Clocks advance ageing on explicit scenario time, not unknown wall-clock input watermark. `ended` is **not** a downstream completion barrier. No wall-clock RQI emission heartbeat is implemented: source controls drive fresh evaluations; consumers must enforce expires_at even while the source is paused. Full event-time watermarks, arbitrary revision/reordering, stretches/hazards/routes remain future work. Stretch ID is explicitly null with atomic_segment_only reason.
+Evidence may have two or more physical partitions. Every pass output and publisher traffic/control copy is explicitly written to partition 0. That partition is the single ordered aggregation stream; other evidence partitions must remain unused. The RQI worker checks every nonzero partition on assignment and heartbeat and rejects any nonzero low/end/committed offset or delivered record there. This is an intentional bounded demo ordering constraint, not a one-partition-topic requirement. Never manually publish evidence to another partition. Updating both pass and publisher writers is required; RQI output still uses segment-key routing normally. Source clocks and traffic can arrive before derived passes; late arriving evidence reevaluates stored passes. Clocks advance ageing on explicit scenario time, not unknown wall-clock input watermark. `ended` is **not** a downstream completion barrier. No wall-clock RQI emission heartbeat is implemented: source controls drive fresh evaluations; consumers must enforce expires_at even while the source is paused. Full event-time watermarks, arbitrary revision/reordering, stretches/hazards/routes remain future work. Stretch ID is explicitly null with atomic_segment_only reason.
 
 Both roles reconstruct committed history from zero, emit no committed-prefix outputs, and publish all per-input outputs before sync commit. Multiple outputs can duplicate if a crash occurs between delivery and commit; IDs/revisions are deterministic for an unchanged ordered input and profile. Deduplicate/upsert them. Each input partition stops at 100,000 records; no silent eviction/checkpoint or exactly-once guarantee. RQI aggregate state stays in the one evidence partition. Preserve fixed layout/history; use one replica initially.
 

@@ -1,5 +1,11 @@
 # AI assistance disclosure
 
+## 29 November 2026 — support default two-partition evidence topics
+
+- User reports road-evidence defaults to two partitions and organizers may not permit one. Removed prototype single-partition-topic guard. Pass worker outputs and optional simulator traffic/control evidence copies explicitly target partition 0. RQI consumes that ordered stream and fails closed for nonempty history/committed offsets or delivered records on any other evidence partition. No topic deletion or offset reset needed for an unused second partition.
+- Added focused checks for all writers' explicit routing, two-partition assignment and rejection of nonzero-partition evidence without commit. Existing partition layout/history guards and replay contract retained; fingerprint includes routing version. Updated scoring/budget/status/handoff docs. No live deployment or broker mutation performed; updated passes/rqi image and publisher install are required.
+
+
 ## 29 November 2026 — Docker build uses organizer package mirror
 
 - User build logs show repeated pypi.org timeouts before a misleading no-matching-distribution summary for the unchanged confluent-kafka pin. Updated Dockerfile install to use organizer-provided HTTPS Tsinghua mirror, configurable through ROAD_QI_PIP_INDEX_URL, timeout 60/retries 3. Dependency pins and TLS verification unchanged. IDE pip settings alone do not affect Docker build steps.

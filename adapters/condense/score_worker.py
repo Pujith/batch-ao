@@ -1,7 +1,9 @@
 """Bounded replay adapters for pass and RQI roles; no offset resets/auto topics.
 
 Passes support asset-keyed matched partitions. Cross-vehicle scoring consumes one
-ordered evidence partition (pass observations, explicit traffic, simulation clock).
+ordered evidence partition 0 (passes, explicit traffic, simulation clock).
+The evidence topic may have multiple partitions; every writer pins evidence to 0.
+Other evidence partitions must remain unused; unexpected records fail closed.
 All outputs for an input are acknowledged before its synchronous offset commit.
 """
 from datetime import datetime, timezone
@@ -35,6 +37,8 @@ class ReplayScoring:
     def handle(self,message,consumer,producer,topic,now):
         if self.failed: raise RuntimeError('scoring_reconstruction_required')
         try:
+            if self.stage=='rqi' and message.partition()!=0:
+                raise RuntimeError('scoring_evidence_outside_partition_zero')
             if message.partition()!=self.partition or message.offset()!=self.next_offset:
                 raise RuntimeError('scoring_history_gap')
             if self.next_offset>=self.parameters['max_records']:raise RuntimeError('scoring_record_budget_exhausted')
@@ -49,7 +53,8 @@ class ReplayScoring:
                 for output in outputs:
                     result=[]
                     producer.produce(topic,key=output['segment_id'].encode(),value=json.dumps(output,allow_nan=False).encode(),
-                        on_delivery=lambda error,message,result=result:result.append(error))
+                        on_delivery=lambda error,message,result=result:result.append(error),
+                        **({'partition':0} if self.stage=='passes' else {}))
                     if producer.flush(15) or not result or result[0] is not None:raise RuntimeError('scoring_output_unconfirmed')
                     self.counts['published']+=1
                     LOG.info('%s_output_confirmed segment=%s class=%s',self.stage,output['segment_id'],output['payload'].get('class','pass'))
@@ -69,9 +74,7 @@ def run(env):
         raise ValueError('scoring_requires_ROAD_QI_SCORING_PROFILE_proposed-dev')
     source,sink=env['KAFKA_INPUT_TOPIC'],env['KAFKA_OUTPUT_TOPIC']
     layout=topic_layout(AdminClient(config),source,sink)
-    if stage=='passes' and layout[1]!=1 or stage=='rqi' and layout[0]!=1:
-        raise ValueError('scoring_requires_single_partition_evidence_topic')
-    material=dict(stage=stage,source=source,sink=sink,refs=refs,params=params,layout=layout,algorithm='pass-rqi-demo-v1')
+    material=dict(stage=stage,source=source,sink=sink,refs=refs,params=params,layout=layout,algorithm='pass-rqi-demo-v1',evidence_partition=0,routing_version='pinned-evidence-v1')
     group=env['KAFKA_CONSUMER_GROUP']+'-'+ident(material)[:12]
     consumer=Consumer({**config,'group.id':group,'enable.auto.commit':False,'enable.auto.offset.store':False,
         'auto.offset.reset':'error','allow.auto.create.topics':False,'max.poll.interval.ms':120000})
@@ -82,6 +85,13 @@ def run(env):
         stopped=True
     def layout_check(client):
         if topic_layout(client,source,sink)!=layout:raise RuntimeError('scoring_partition_layout_changed')
+        if stage=='rqi':
+            # Check ALL evidence lanes even if this consumer owns only lane 0.
+            # Nonzero end offsets also reject expired misrouted history.
+            for partition in range(1,layout[0]):
+                low,high=client.get_watermark_offsets(TopicPartition(source,partition),timeout=10,cached=False)
+                if low!=0 or high!=0:
+                    raise RuntimeError('scoring_evidence_outside_partition_zero')
     def assigned(client,parts):
         layout_check(client)
         committed=client.committed(parts,timeout=10);targets={(p.topic,p.partition):p for p in committed}
@@ -92,6 +102,8 @@ def run(env):
             if target is None or target.error is not None:raise RuntimeError('scoring_commit_unavailable')
             target=0 if target.offset==OFFSET_INVALID else target.offset
             low,high=client.get_watermark_offsets(part,timeout=10,cached=False)
+            if stage=='rqi' and part.partition!=0 and target!=0:
+                raise RuntimeError('scoring_evidence_outside_partition_zero')
             ReplayMatcher.check_history(low,high,target)
             rebuilt[part.partition]=ReplayScoring(stage,refs,params,target,part.partition,layout[0])
         runtimes.clear();runtimes.update(rebuilt)

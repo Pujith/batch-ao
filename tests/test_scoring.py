@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 from threading import Event
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 from adapters.condense.match_worker import load_bundle
-from adapters.condense.score_worker import ReplayScoring,load_parameters
+from adapters.condense.score_worker import ReplayScoring,load_parameters,run
 from adapters.condense.worker import normalize
 from core.scoring import PassBuilder,SegmentScorer
 from core.matching import DirectedMatcher
@@ -26,7 +26,7 @@ class ScoringTests(unittest.TestCase):
         cls.records=[]
         publish_cycle(json.loads((ROOT/'sim/scenarios/highway.json').read_text()),None,'raw','clock',
             'score-proof',datetime(2026,11,29,tzinfo=timezone.utc),42,1e9,Event(),
-            send=lambda p,t,e,k,st:cls.records.append((t,deepcopy(e))),evidence_topic='evidence')
+            send=lambda p,t,e,k,st,**kw:cls.records.append((t,deepcopy(e))),evidence_topic='evidence')
         matcher=DirectedMatcher(cls.refs,cls.mc);builder=PassBuilder(cls.refs,cls.c)
         cls.matched=[];cls.passes=[];cls.evidence=[]
         for topic,event in cls.records:
@@ -92,6 +92,60 @@ class ScoringTests(unittest.TestCase):
                 if i==target-1:self.assertEqual(resumed.events,[])
             self.assertEqual(replay.core.seen,whole.core.seen)
             if role=='rqi':self.assertEqual(replay.core.last,whole.core.last)
+
+    def test_all_evidence_writers_explicitly_target_partition_zero(self):
+        from sim.publish import publish_record
+        from tests.test_streaming import Stop
+        calls=[]
+        producer=Producer()
+        original=producer.produce
+        def tracked(*args,**kwargs):
+            calls.append(kwargs.get('partition'))
+            return original(*args,**kwargs)
+        producer.produce=tracked
+        publish_record(producer,'evidence',self.evidence[0],'HW_APPROACH',Stop(),partition=0)
+        self.assertEqual(calls,[0])
+        calls=[]
+        runtime=ReplayScoring('passes',self.refs,self.c)
+        for i,e in enumerate(self.matched):
+            runtime.handle(Record(e,i),Mock(),producer,'evidence',NOW)
+        self.assertTrue(calls);self.assertEqual(set(calls),{0})
+        routes=[]
+        publish_cycle(json.loads((ROOT/'sim/scenarios/highway.json').read_text()),None,'raw','clock',
+            'routing-proof',datetime(2026,11,29,tzinfo=timezone.utc),42,1e9,Event(),
+            send=lambda p,t,e,k,st,**kw:routes.append((t,kw.get('partition'))),evidence_topic='evidence')
+        self.assertTrue(any(t=='evidence' for t,p in routes))
+        self.assertTrue(all(p==0 for t,p in routes if t=='evidence'))
+        self.assertTrue(all(p is None for t,p in routes if t!='evidence'))
+
+    def test_rqi_refuses_evidence_from_other_partitions_without_commit(self):
+        event=next(e for e in self.evidence if e['event_type']=='segment_traffic')
+        runtime=ReplayScoring('rqi',self.refs,self.c,partition=1,count=2)
+        consumer=Mock();producer=Producer()
+        with self.assertRaisesRegex(RuntimeError,'outside_partition_zero'):
+            runtime.handle(Record(event,0,key=event['segment_id'].encode(),partition=1),consumer,producer,'rqi',NOW)
+        self.assertEqual(producer.events,[]);consumer.commit.assert_not_called()
+
+    def test_two_partition_topic_starts_and_checks_unused_evidence_lane(self):
+        from confluent_kafka import TopicPartition,OFFSET_INVALID
+        topics=('team.evidence','team.rqi')
+        env={'ROAD_QI_STAGE':'rqi','ROAD_QI_SCORING_PROFILE':'proposed-dev',
+             'KAFKA_INPUT_TOPIC':topics[0],'KAFKA_OUTPUT_TOPIC':topics[1],
+             'KAFKA_CONSUMER_GROUP':'team.rqi-v1','KAFKA_TOPIC_PREFIX':'team.',
+             'KAFKA_BOOTSTRAP_SERVERS':'localhost:9092','KAFKA_SECURITY_PROTOCOL':'PLAINTEXT'}
+        metadata=Mock(topics={t:Mock(error=None,partitions={0:Mock(),1:Mock()}) for t in topics})
+        consumer=Mock();consumer.list_topics.return_value=metadata
+        consumer.get_watermark_offsets.return_value=(0,0)
+        consumer.committed.return_value=[TopicPartition(topics[0],0,OFFSET_INVALID),TopicPartition(topics[0],1,OFFSET_INVALID)]
+        def subscribe(*args,**kwargs):kwargs['on_assign'](consumer,[TopicPartition(topics[0],0),TopicPartition(topics[0],1)])
+        consumer.subscribe.side_effect=subscribe
+        consumer.poll.side_effect=RuntimeError('test_end')
+        with patch('confluent_kafka.admin.AdminClient') as admin,patch('confluent_kafka.Consumer',return_value=consumer),patch('confluent_kafka.Producer'),patch('adapters.condense.score_worker.signal.signal'):
+            admin.return_value.list_topics.return_value=metadata
+            with self.assertRaisesRegex(RuntimeError,'test_end'):run(env)
+            self.assertEqual({(p.partition,p.offset) for p in consumer.assign.call_args.args[0]},{(0,0),(1,0)})
+            consumer.get_watermark_offsets.return_value=(0,1)
+            with self.assertRaisesRegex(RuntimeError,'outside_partition_zero'):run(env)
 
     def test_stops_do_not_enter_moving_median(self):
         from datetime import timedelta

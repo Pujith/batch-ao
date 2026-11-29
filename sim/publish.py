@@ -32,7 +32,7 @@ class PublishStopped(Exception):
     pass
 
 
-def publish_record(producer, topic, event, key, stop, attempts=3, wait=None):
+def publish_record(producer, topic, event, key, stop, attempts=3, wait=None, partition=None):
     """Confirmed delivery before progressing; retries reuse identical event bytes.
 
     A timed-out delivery may have reached Kafka. Stable IDs permit downstream
@@ -46,7 +46,8 @@ def publish_record(producer, topic, event, key, stop, attempts=3, wait=None):
         result = []
         try:
             producer.produce(topic, key=key.encode(), value=data,
-                             on_delivery=lambda error, message, target=result: target.append(error))
+                             on_delivery=lambda error, message, target=result: target.append(error),
+                             **({'partition': partition} if partition is not None else {}))
             # poll in small increments: serve delivery callbacks and Ctrl-C.
             deadline = time.monotonic() + 12
             while not result and not stop.is_set() and time.monotonic() < deadline:
@@ -97,7 +98,7 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
                             allowed_lateness_s, finalization_delay_s, now())
         send(producer, control_topic, event, run_id, stop)
         if evidence_topic:
-            send(producer, evidence_topic, event, run_id, stop)
+            send(producer, evidence_topic, event, run_id, stop, partition=0)
         sequence += 1
 
     if evidence_topic:
@@ -115,7 +116,7 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
                     density_vehicles_per_km=c['vehicle_count']/ref['payload']['length_km'],
                     density_reason='synthetic_closed_world_upper_bound_not_real_traffic'))
             validate(traffic,'segment_traffic')
-            send(producer,evidence_topic,traffic,segment,stop)
+            send(producer,evidence_topic,traffic,segment,stop,partition=0)
     control('started')
     LOG.info('sim_cycle_started run=%s speedup=%s', run_id, speedup)
     try:
@@ -186,9 +187,6 @@ def main():
             if evidence_topic in required:raise ValueError('evidence topic must differ')
             required.append(evidence_topic)
         ensure_topics(AdminClient(config),required)
-        if evidence_topic:
-            metadata=AdminClient(config).list_topics(timeout=10)
-            if len(metadata.topics[evidence_topic].partitions)!=1:raise ValueError('evidence topic requires one partition')
         producer = Producer({**config, 'enable.idempotence': True, 'delivery.timeout.ms': 10000,
                              'partitioner': 'consistent',
                              'queue.buffering.max.messages': 1000})

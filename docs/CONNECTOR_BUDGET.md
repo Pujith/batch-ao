@@ -29,7 +29,7 @@ The user reports a possible ten-topic cap; treat ten as the planning ceiling unt
 | batch-ao_-positions-normalized | Current 24-hour normalized history |
 | batch-ao_-positions-matched-scoring | Fresh retained matched history; reuse matched-v2 instead only if full history/retention is verified |
 | batch-ao_-sim-control | Source lifecycle |
-| batch-ao_-road-evidence | Passes, explicit traffic and copies of controls in ONE topic, ONE partition |
+| batch-ao_-road-evidence | Passes, explicit traffic and copies of controls in ONE topic, explicitly pinned to partition 0 (two physical partitions supported) |
 | batch-ao_-rqi-segments | Scored segment updates |
 
 **Six active topics total.** Reference geometry/config stay in the image, not Kafka. No separate traffic, pass, checkpoint or DLQ topics are added. Reusing matched-v2 replaces matched-scoring; it does not add a seventh active stream.
@@ -37,3 +37,5 @@ The user reports a possible ten-topic cap; treat ten as the planning ceiling unt
 If all six topics from the user's earlier screenshot still exist (raw, original/v2 normalized, original/v2 matched, control), provisioning matched-scoring/evidence/RQI adds three: **nine physical team topics total, one slot spare**. This is conditional arithmetic, not a current inventory; any additional topic created by teammates consumes that spare slot. The three historical topics then are normalized-v2, matched and matched-v2. Check actual worker bindings and organizer-retention changes before deleting any of them. User permits discarding test data, but do not delete the current 24-hour normalized input. No deletions have been performed by the assistant.
 
 The four processing workers are normalizer, matcher, passes and RQI. Other team deployments and broker-connector accounting still count separately toward the ten-component workspace budget. Do not exceed either limit.
+
+Evidence routing update: the evidence topic may retain the platform default of two partitions. All pass/traffic/clock evidence is pinned to partition 0; unused partitions are checked and must stay empty. This changes no topic/deployment counts.
