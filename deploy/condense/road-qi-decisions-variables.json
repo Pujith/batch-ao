@@ -1,0 +1,100 @@
+[
+  {
+    "env_name": "KAFKA_BOOTSTRAP_SERVERS",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Assigned Kafka broker addresses and ports"
+  },
+  {
+    "env_name": "KAFKA_SECURITY_PROTOCOL",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Assigned Kafka security protocol"
+  },
+  {
+    "env_name": "KAFKA_TOPIC_PREFIX",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Exact organizer-assigned resource prefix"
+  },
+  {
+    "env_name": "KAFKA_INPUT_TOPIC",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Matched positions topic"
+  },
+  {
+    "env_name": "KAFKA_RQI_TOPIC",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "RQI segments topic"
+  },
+  {
+    "env_name": "KAFKA_JOBS_TOPIC",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Delivery jobs topic"
+  },
+  {
+    "env_name": "KAFKA_OUTPUT_TOPIC",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Output topic for route costs and alerts"
+  },
+  {
+    "env_name": "KAFKA_CONSUMER_GROUP",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "",
+    "about_variable": "Dedicated consumer group base"
+  },
+  {
+    "env_name": "KAFKA_SASL_MECHANISM",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "",
+    "about_variable": "Kafka SASL mechanism: SCRAM-SHA-512"
+  },
+  {
+    "env_name": "KAFKA_SASL_USERNAME",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "",
+    "about_variable": "Assigned Kafka SASL username"
+  },
+  {
+    "env_name": "KAFKA_SASL_PASSWORD",
+    "variable_type": "Password",
+    "mandatory": false,
+    "default_value": "",
+    "about_variable": "Enter Kafka password privately"
+  },
+  {
+    "env_name": "KAFKA_SSL_CA_LOCATION",
+    "variable_type": "String",
+    "mandatory": false,
+    "default_value": "",
+    "about_variable": "Optional mounted CA certificate path"
+  },
+  {
+    "env_name": "ROAD_QI_STAGE",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "decide",
+    "about_variable": "Worker role: normalize, match, passes, rqi"
+  },
+  {
+    "env_name": "ROAD_QI_ROUTING_PROFILE",
+    "variable_type": "String",
+    "mandatory": true,
+    "default_value": "proposed-dev",
+    "about_variable": "Use proposed-dev"
+  }
+]
