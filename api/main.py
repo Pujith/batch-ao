@@ -27,6 +27,7 @@ from api import ops
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP_VERSION = "mock-world-v1"
@@ -645,3 +646,7 @@ def driver_vehicle(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
     idle = next((r for r in ops.mock_idle(WORLD, now)["rows"] if r["asset_id"] == vehicle), None)
     mine = [a for a in alerts(now) if a["asset_id"] == vehicle and a["alert_type"] in ("maintenance", "idle")]
     return {"meta": meta(now), "available": True, "health": h, "idle": idle, "alerts": mine}
+
+
+# Keep this last so API routes take precedence over the SPA and its static assets.
+app.mount("/", StaticFiles(directory=str(ROOT / "web" / "dist"), html=True, check_dir=False), name="web")

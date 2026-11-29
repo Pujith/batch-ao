@@ -51,7 +51,7 @@ npm --prefix web run build      # tsc -b && vite build, output web/dist
 npm --prefix mobile run build   # output mobile/dist
 ```
 
-Both dev servers proxy `/api` to `http://localhost:8000`. That proxy exists only in dev. In a hosted build the apps call the address in `VITE_API_BASE` (see below).
+Both dev servers proxy `/api` to `http://localhost:8000`. In the combined hosted dashboard/API deployment, the web app calls same-origin `/api` paths. `VITE_API_BASE` is only needed when a frontend is deployed separately from the BFF.
 
 ## Components
 
@@ -84,7 +84,7 @@ The vehicle is chosen with the `vehicle` query parameter (default `TRUCK_001`).
 | File | Contents |
 | --- | --- |
 | `types.ts` | Types of every API response (`Meta`, `Segment`, `RqiRecord`, `Vehicle`, `Hazard`, `Alert`, `DriverMe`, `Snapshot`) |
-| `api.ts` | REST client and `openStream`: SSE with exponential backoff and a stall watchdog (a silent stream older than 8 s is treated as dropped). Reads `VITE_API_BASE` |
+| `api.ts` | REST client and `openStream`: SSE with exponential backoff and a stall watchdog (a silent stream older than 8 s is treated as dropped). Uses same-origin by default; `VITE_API_BASE` is an optional override |
 | `format.ts` | IST time formatting, age labels, metre formatting, class labels. Times are stored in UTC and shown in IST |
 | `geo.ts` | Latitude/longitude to SVG projection (`makeProjector`); no basemap |
 
@@ -105,7 +105,7 @@ All responses carry `meta` with `source` (`mock`, `kafka` or `replay`), `run_id`
 | `GET /api/driver/me`, `/api/driver/alerts`, `/api/driver/job`, `/api/driver/vehicle` (query `vehicle=ID`) | Driver view: own vehicle and route legs, delivery, health and idle |
 | `GET /api/stream[?vehicle=ID]` | SSE `snapshot` event every 2 s with vehicles and alerts |
 
-Environment of the BFF (values are never stored in the repository): `BFF_SOURCE` (`mock` default, `kafka`), `BFF_REPLAY_FILE` (offline JSONL replay), `BFF_CORS_ORIGINS` (comma separated exact origins allowed to call the API from a browser; unset means same origin only), `PORT` (container image only), and the Kafka variables `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD`, `KAFKA_TOPIC_PREFIX`, `KAFKA_RQI_TOPIC`, `KAFKA_MATCHED_TOPIC`, `KAFKA_CONSUMER_GROUP`, and optionally `KAFKA_DECISIONS_TOPIC` (route costs and delivery alerts from the `decide` stage; read from the start of the retained history). Topic names must start with the assigned prefix. Kafka mode reads from the retained start of the RQI topic and a bounded tail of the matched topic, never commits offsets, and keeps state in memory only; a restart rebuilds it by replay. It runs as a single instance.
+Environment of the BFF (values are never stored in the repository): `BFF_SOURCE` (`mock` default, `kafka`), `BFF_REPLAY_FILE` (offline JSONL replay), `BFF_CORS_ORIGINS` (comma-separated exact origins for separate browser clients; defaults to the production web origin), `PORT` (container image only), and the Kafka variables `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD`, `KAFKA_TOPIC_PREFIX`, `KAFKA_RQI_TOPIC`, `KAFKA_MATCHED_TOPIC`, `KAFKA_CONSUMER_GROUP`, and optionally `KAFKA_DECISIONS_TOPIC` (route costs and delivery alerts from the `decide` stage; read from the start of the retained history). Topic names must start with the assigned prefix. Kafka mode reads from the retained start of the RQI topic and a bounded tail of the matched topic, never commits offsets, and keeps state in memory only; a restart rebuilds it by replay. It runs as a single instance.
 
 ## Rules that must not be broken
 
