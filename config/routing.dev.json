@@ -1,0 +1,18 @@
+{
+  "parameter_version": "PROPOSED-routing-dev-v1",
+  "eval_interval_s": 10,
+  "max_position_age_s": 60,
+  "min_live_speed_kmh": 5,
+  "arrival_distance_m": 30,
+  "sla_buffer_s": 60,
+  "free_flow_prior_kmh": {"heavy": 60, "light": 70},
+  "fuel_rate_lph": {"heavy": 18, "light": 8},
+  "idle_rate_lph": {"heavy": 3, "light": 1.5},
+  "wear_per_km": {"good": 0.01, "degraded": 0.02, "poor": 0.05},
+  "wear_unit": "brake_pad_wear_pct",
+  "roughness": {"good": 0, "degraded": 0.5, "poor": 1},
+  "weights": {"eta": 0.35, "fuel": 0.1, "wear": 0.15, "rqi": 0.25, "sla": 0.15},
+  "scales": {"eta_s": 600, "fuel_l": 2, "wear": 0.2, "road_km": 2},
+  "urgency_multiplier": {"urgent": 1.3, "standard": 1.0},
+  "cargo_sensitivity_multiplier": {"fragile": 1.5, "standard": 1.0}
+}

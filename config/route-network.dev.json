@@ -1,0 +1,69 @@
+{
+  "status": "PROPOSED (not validated): synthetic route-only roads. No vehicle drives them in the scenario, so they have no road-quality evidence and routes over them use a flagged free-flow prior.",
+  "geometry_version": "synthetic-highway-v1",
+  "segments": [
+    {
+      "segment_id": "DETOUR_1",
+      "direction_id": "east",
+      "road_type": "highway",
+      "polyline": [
+        [
+          12.97,
+          77.59922864752006
+        ],
+        [
+          12.966,
+          77.59922864752006
+        ]
+      ],
+      "next": [
+        [
+          "DETOUR_2",
+          "east"
+        ]
+      ]
+    },
+    {
+      "segment_id": "DETOUR_2",
+      "direction_id": "east",
+      "road_type": "highway",
+      "polyline": [
+        [
+          12.966,
+          77.59922864752006
+        ],
+        [
+          12.966,
+          77.61768594256019
+        ]
+      ],
+      "next": [
+        [
+          "DETOUR_3",
+          "east"
+        ]
+      ]
+    },
+    {
+      "segment_id": "DETOUR_3",
+      "direction_id": "east",
+      "road_type": "highway",
+      "polyline": [
+        [
+          12.966,
+          77.61768594256019
+        ],
+        [
+          12.97,
+          77.61768594256019
+        ]
+      ],
+      "next": [
+        [
+          "HW_RECOVERY",
+          "east"
+        ]
+      ]
+    }
+  ]
+}

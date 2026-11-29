@@ -1,0 +1,52 @@
+{
+  "parameter_version": null,
+  "eval_interval_s": null,
+  "max_position_age_s": null,
+  "min_live_speed_kmh": null,
+  "arrival_distance_m": null,
+  "sla_buffer_s": null,
+  "free_flow_prior_kmh": {
+    "heavy": null,
+    "light": null
+  },
+  "fuel_rate_lph": {
+    "heavy": null,
+    "light": null
+  },
+  "idle_rate_lph": {
+    "heavy": null,
+    "light": null
+  },
+  "wear_per_km": {
+    "good": null,
+    "degraded": null,
+    "poor": null
+  },
+  "wear_unit": null,
+  "roughness": {
+    "good": null,
+    "degraded": null,
+    "poor": null
+  },
+  "weights": {
+    "eta": null,
+    "fuel": null,
+    "wear": null,
+    "rqi": null,
+    "sla": null
+  },
+  "scales": {
+    "eta_s": null,
+    "fuel_l": null,
+    "wear": null,
+    "road_km": null
+  },
+  "urgency_multiplier": {
+    "urgent": null,
+    "standard": null
+  },
+  "cargo_sensitivity_multiplier": {
+    "fragile": null,
+    "standard": null
+  }
+}
