@@ -1,44 +1,38 @@
 # Delivery status — 29 November 2026 (IST)
 
-## Latest: scoring increment ready for deployment
+Current topic/frontend reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Team starting point: [TEAM_HANDOFF.md](TEAM_HANDOFF.md).
 
-Finite live pipeline run now verified from both uploaded logs: 1,108 new normalized/matched outputs, 1,100 matched and eight explicit unmatched, no application errors. Subsequent matcher restart replayed 1,110 cumulative inputs and published zero old outputs. Current normalized input is the newly retained canonical topic; the earlier v2 setup below is historical.
+## Live, user-supplied evidence
 
-Implemented locally: pass_observation/rqi_segment schemas and samples, candidate-excluding journey baseline, moving/stop separation, independent-vehicle evidence and proposed speed-only RQI, explicit synthetic traffic upper-bound export and scenario-clock reevaluation. New passes/rqi roles require explicit proposed-dev profile and one ordered evidence stream pinned to partition 0 (two-partition topics supported). No normalizer changes. Deployment/live scoring and full-spec confounders, timeout/watermarks, production recovery and frontend remain open. See [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md).
+All four roles are deployed/running: normalize, match, passes, rqi. Current bindings are raw positions -> canonical normalized -> matched-scoring -> road-evidence-v2 -> rqi-segments; simulator also writes traffic/clock evidence into evidence-v2 and source lifecycle into sim-control.
 
-The following sections retain the earlier single-message milestone and historical failure context; scoring runbook supersedes their pre-scoring next-work list.
+| Milestone | Evidence |
+| --- | --- |
+| Finite ingestion/normalization/matching | Publisher 1108 records; uploaded logs 1108 new outputs, 1100 matched/eight unmatched |
+| Matched stored record | Earlier ui-test-005 output fetched in broker UI, preserving provenance and 72 km/h -> 20 m/s |
+| Basic matching restart | Replay target/completion 1110, replayed=1110, published=0 |
+| Pass aggregation | Latest logs: 1108 additional matched inputs -> nine new passes, cumulative 18 |
+| RQI computation | Latest logs: HW_SLOW poor, HW_RECOVERY good, HW_APPROACH unknown |
+| RQI role reconstruction | Nine prior evidence records replayed with zero republished output |
+| Fresh scorer progress | 25 new evidence inputs -> 51 score updates/reevaluations; not 51 independent votes |
 
-Read [TEAM_HANDOFF.md](TEAM_HANDOFF.md) first for teammate/AI onboarding, role explanations and the documentation map.
+Latest numeric RQI payload and frontend delivery remain unverified. Scoring outputs are proposed heuristics on synthetic geometry, not real-road accuracy or physical roughness proof. Worker image source SHAs and full runtime env inventory not independently inspected. Guidance version is 0.0.7; new repository commits do not imply automatic deployment.
 
-## Verified live evidence
+## Implemented locally and committed
 
-User logs plus broker screenshot/full JSON now confirm a single synthetic raw -> normalize -> directed match -> stored Kafka result. Corrected input ui-test-005 became a matched_position with source identity preserved and 72 km/h converted to 20 m/s. Matcher output is visible on batch-ao_-positions-matched-v2, partition 0 offset 0, key TRUCK_001. It matches HW_APPROACH east on synthetic-highway-v1, with distance zero and heuristic quality 0.5; GPS quality is unknown and gradient unavailable. This is synthetic development matching, not real-road accuracy or RQI proof.
+Eight strict contracts (position, normalized position, reference, matched position, traffic, clock, pass and RQI), deterministic source/publisher, metric directed matching, pass/reference/moving-stop handling, independent-vehicle speed-only RQI, explicit traffic feed and freshness/recovery logic. Optional evidence publisher copies controls and synthetic density upper bounds to evidence. Pass/scorer workers use explicit proposed-dev profile. Latest routing fix supports default two-partition evidence topics by pinning writes to partition zero; current live evidence-v2 has one partition.
 
-Normalizer logs are currently labelled road-qi by the user; earlier screenshots used road-qi-v2 (0.0.2). road-qi-matcher is a separate Transform selected with ROAD_QI_STAGE=match in the shared image. Latest logs confirm two input/output partitions, both assigned, effective group batch-ao_-matcher-v1-d38f32e36c14; partition 0 received/published one event with next_offset=1 and no drops. Partition 1 idle is expected for this key. Exact latest image tags/SHA and full runtime environment inventory were not independently inspected.
+57 local tests passed (about eight seconds), including complete S1 behavior, missing/dense/late traffic, independent support/dedupe, stops, expiry, replay suppression, output/commit failure and pinned evidence routing. Local transport tests use broker doubles. Docker daemon is inaccessible locally; user-reported Condense build succeeded after organizer mirror fix. No new application tests are needed for this documentation-only topic/frontend guide.
 
-Broker UI supports Publish Message, Batch fetch and Live subscription. Applications Publish Application builds/publishes code, not messages; Test Your Application is absent in the observed editor. Batch fetch eventually returned the matched record after earlier zero results; cause unknown. No portal defect is established. Credentials remain private.
+## Recovery/retention limits
 
-## Deployment troubleshooting outcome
+Replay requires complete uncompacted offset-zero history, fixed layout and at most 100000 records per input partition. It does not use durable checkpoints/outbox and is not exactly once. Reported initial 30-minute retention caused history loss; current normalized is reported one day. Matched-scoring/evidence-v2 retention increase was requested but not confirmed in the supplied evidence. Output retention must also suit dashboard rebuild/history needs. Prefix, TLS/CA, role/build-root, raw-envelope and UI line-count troubleshooting is recorded in the runbooks/AI_USAGE.
 
-- Two-partition compatibility fix 1f7ba9c was pushed after streaming increment 490400b. Independent replay/state and CRC32 key routing replace the old single-partition guard. Normalizer heartbeats under a matcher title initially indicated wrong runtime role; subsequent matching logs/output establish actual matching behavior.
-- Original normalized topic began at offset 3 and failed matching_history_missing. Reported retention was 30 minutes. Recovery guidance was fresh normalized-v2/matched-v2 topics, coordinated bindings, fresh source runs and seven-day retention if permitted. Matched-v2 output is screenshot-confirmed; actual saved retention and full binding inventory remain to verify. Preserve existing topics/offsets. See runbook for recovery prerequisites.
-- First assistant-provided raw sample omitted required ingested_at/processed_at and was dropped; corrected ui-test-005 succeeded. Raw invalid records remain visible on the raw topic even after deliberate drop/commit.
-- Optional CA field must be blank for current SASL_PLAINTEXT configuration, not the protocol string. Client ignores optional CA paths for non-TLS. Earlier transport/authentication/reset messages are historical; successful later output is evidence of working delivery then, not a guarantee against recurrence. Pod-deletion events were not inspected.
+## Next
 
-## Implementation and validation
+1. Fetch highest-revision live HW_SLOW RQI JSON, including support/confidence/freshness.
+2. Frontend BFF consumes rqi-segments and positions-matched-scoring; serve truth-free static geometry. No new topic or core inference outside Condense.
+3. Verify effective retention, topic/workspace counts and bounded demo operation; final integration/demo recording.
+4. Later: full confounders, stop zones/timeouts, revisions/watermarks, durable recovery, stretches/hazards, routes/health/SLA stages.
 
-Implemented: paced continuous/finite synthetic publisher and clock controls; shared-image normalize/match roles; six contracts/fixtures; directed synthetic geometry matching; per-partition retained-input reconstruction/dedupe; output acknowledgement before synchronous input commit; fingerprinted group namespaces; idle heartbeats and topic/layout checks.
-
-47 tests passed locally for 1f7ba9c on Python 3.14, including 1,108-event transport flow (1,100 matches/eight unmatched), replay at offset 500, two-partition four-vehicle replay/callback/routing checks, delivery/commit failures, schema and publisher behavior. Transport tests use broker doubles and installed confluent-kafka types. A wheel installed outside the checkout resolved schemas and reference bundles. Local Docker daemon access was denied; Condense operation is supported by user-supplied evidence. No new application tests were needed for this documentation-only update.
-
-Live continuous simulation, load, rebalance/restart reconstruction and crash duplicate identity remain unverified. Replay requires complete uncompacted input from offset 0, fixed layout and contiguous offsets, and fails at 100,000 records per partition. Retention extension is temporary capacity, not durable checkpoints. No exactly-once claim, production outbox, full watermarks, late revisions, traffic publishing, pass/slowdown/RQI, routes, API or UI yet. Fixed manual test event time was future relative to operational ingestion; do not treat it as latency validation.
-
-## Next work (deferred by owner)
-
-1. Verify saved retention/bindings and workspace budget; preserve current working deployments.
-2. Run finite simulator cycle, inspect raw/normalized/matched and control outputs, then continuous mode.
-3. Restart matcher with same configuration/group and retained history; prove committed prefix reconstruction without republishing, then continuation and interruption behavior.
-4. Implement journey/pass contracts, stop-separated statistics, slowdown/traffic evidence and RQI under accepted spec.
-5. Add durable recovery, complete clock/watermark finalization and later route/alert/BFF/frontend stages.
-
-Accepted build specification remains unchanged. Detailed operations: [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).
+The accepted build specification remains unchanged; it describes intended scope beyond today's implemented slice.

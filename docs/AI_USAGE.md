@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — current topic inventory and frontend integration handoff
+
+- User requested purpose/usage of every topic and frontend data-source guidance. Added TOPICS_AND_FRONTEND with six active streams, two unused recent topics, two older historical names with uncertain existence, writers/readers/keys, exact JSON paths, revision/run projection rules, geometry coordinates, backend-only Kafka access and dedicated groups. Recorded current evidence-v2 one-partition input and scorer display name; old bindings are labelled historical.
+- Updated mapping, scoring/streaming runbooks, README, team handoff, status, open items and budget to avoid stale v2/old-evidence instructions. Live pass/scoring/replay evidence now distinguished from local example payloads and remaining unverified numeric RQI/frontend delivery. No invented HTTP endpoints or frontend implementation claim.
+- Validation: checked local Markdown links and topic strings/JSON field paths against current schemas/fixtures. Documentation-only change; no application tests or broker/deployment changes. Retention is reported per topic without assuming organizer changes propagated.
+
+
 ## 29 November 2026 — support default two-partition evidence topics
 
 - User reports road-evidence defaults to two partitions and organizers may not permit one. Removed prototype single-partition-topic guard. Pass worker outputs and optional simulator traffic/control evidence copies explicitly target partition 0. RQI consumes that ordered stream and fails closed for nonempty history/committed offsets or delivered records on any other evidence partition. No topic deletion or offset reset needed for an unused second partition.

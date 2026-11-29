@@ -1,5 +1,7 @@
 # Platform integration gates — updated 29 November 2026 (IST)
 
+**Current status supersedes older gates below:** all four workers now run and supplied logs confirm live HW_SLOW poor/HW_RECOVERY good/approach unknown, nine new passes and RQI role replay of nine records without republishing. Current evidence input is road-evidence-v2. Next is latest JSON inspection and frontend/BFF; use [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). The earlier live-scoring deployment gate below is historical.
+
 **Scoring update:** deploy the new passes/rqi roles per [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md), verify fresh retained matched/evidence topics, run publisher with KAFKA_EVIDENCE_TOPIC, and inspect RQI revisions. Finite live normalization/matching and basic matcher restart reconstruction are now verified; previous open references to those gates are historical. Scoring live recovery, full pass/RQI spec and dashboard remain open.
 
 User logs and a fetched matched Kafka record confirm one live synthetic raw -> normalized -> matched flow. Continuous publisher operation and live recovery remain gates. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md). See [STATUS.md](STATUS.md) and [STREAMING_RUNBOOK.md](STREAMING_RUNBOOK.md).

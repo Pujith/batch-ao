@@ -1,33 +1,33 @@
 # Continuous simulation and Kafka matching
 
-Updated 29 November 2026 (IST). One live synthetic normalization/matching result is confirmed by user logs and a fetched matched-v2 record. Continuous publisher and live restart recovery remain unverified. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md) for role explanations and evidence.
+Updated 29 November 2026 (IST). A finite 1,108-position normalization/matching run and matcher restart replay without republishing are verified from supplied logs. Later pass/RQI outputs are live-confirmed too. Current frontend/topic reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Continuous/load/crash cases beyond the verified finite run remain open. Start with [TEAM_HANDOFF.md](TEAM_HANDOFF.md) for role explanations and evidence.
 
 ## Deployments and topics
 
-Keep normalization and matching as two deployments of the same image, each with one replica. This splits the build spec’s combined normalize/match slot and therefore uses one reserve deployment slot. Verify the actual workspace total stays <=10 before deployment; see CONNECTOR_BUDGET.md. It does not implement the remaining scoring/alerts deployments.
+Keep normalization and matching as two deployments of the same image, each with one replica. This splits the build spec’s combined normalize/match slot and therefore uses one reserve deployment slot. Verify the actual workspace total stays <=10 before deployment; see CONNECTOR_BUDGET.md. Current scoring adds road-qi-passes and road-qi-scorer; see SCORING_RUNBOOK.md. Alerts remain unimplemented.
 
-| Setting | Normalizer (existing road-qi-v2) | Matcher (new road-qi-matcher) |
+| Setting | Normalizer (new road-qi deployment) | Matcher (road-qi-matcher) |
 | --- | --- | --- |
 | ROAD_QI_STAGE | normalize (default for backward compatibility) | match |
-| KAFKA_INPUT_TOPIC | batch-ao_-positions | batch-ao_-positions-normalized-v2 |
-| KAFKA_OUTPUT_TOPIC | batch-ao_-positions-normalized-v2 | batch-ao_-positions-matched-v2 |
+| KAFKA_INPUT_TOPIC | batch-ao_-positions | batch-ao_-positions-normalized |
+| KAFKA_OUTPUT_TOPIC | batch-ao_-positions-normalized | batch-ao_-positions-matched-scoring |
 | KAFKA_CONSUMER_GROUP | batch-ao_-normalizer-v1 | batch-ao_-matcher-v1 (base) |
 | Replicas | 1 | 1 |
 
 The user confirmed assigned prefix `batch-ao_`; all example topic/group names above satisfy it. Topic/group permissions must cover these names. Broker credentials are entered privately and shared between the deployments only as authorized by the team. `SCRAM-SHA-512` is the Python client spelling; the platform UI may display underscores.
 
-Create/verify these four topics on the actual connected broker before starting the new flow. The current matcher supports multiple-partition topics. The table uses the replacement stream names advised after history loss; verify actual saved bindings:
+Create/verify these four topics on the actual connected broker before starting the new flow. The current matcher supports multiple-partition topics. The table shows the current normalization/matching/control bindings; scoring evidence-v2 and RQI add two more active streams:
 
 | Topic | Partitions | Purpose |
 | --- | --- | --- |
 | batch-ao_-positions | Keep existing count | Raw simulator positions (already used in live proof) |
-| batch-ao_-positions-normalized-v2 | 2 (user-confirmed) | Normalized input/history for matching |
-| batch-ao_-positions-matched-v2 | 2 (user-confirmed) | Matched/unmatched output records |
+| batch-ao_-positions-normalized | 2 (user-confirmed) | Normalized input/history for matching |
+| batch-ao_-positions-matched-scoring | 2 (user-confirmed) | Matched/unmatched output records |
 | batch-ao_-sim-control | Keep existing count, or 1 for a new topic | Per-run synthetic clock/lifecycle |
 
 Use broker-approved replication and retention, and `cleanup.policy=delete`, not compaction. Preserve **all normalized input from offset 0 on every partition** during this prototype: matching reconstructs from retained history. Do not delete/recreate the input topic, truncate it or reset group offsets as a recovery workaround. The input partition count must remain fixed while a run is active; changing it changes key ownership. The worker checks layout on assignment and heartbeat and fails on change rather than silently mixing state. No application code invokes topic creation; both workers and the publisher preflight required topics without requesting named-topic auto-creation. Disable broker auto-topic creation if provisioning must also be enforced during deletion/recreation races; the producer cannot guarantee that broker policy.
 
-There are four active logical stream topics and two worker deployments in this slice; the control topic is included. Original topics retained after recovery can add to the physical topic count; include them in the budget. Confirm overall workspace/partition/connector limits before adding the remaining stages. Reference geometry is a versioned truth-free bundle in the image, not an extra Kafka topic in this increment.
+This table covers four of the six current active logical topics and two of four worker deployments; the control topic is included. Original topics retained after recovery can add to the physical topic count; include them in the budget. Confirm overall workspace/partition/connector limits before adding the remaining stages. Reference geometry is a versioned truth-free bundle in the image, not an extra Kafka topic in this increment.
 
 ## Build and configure in Condense
 
@@ -83,7 +83,7 @@ Only position events enter the raw topic. Clock records use the separate control
 
 ## Inspect and verify
 
-Use broker **Messaging -> Batch fetch** (the actual available UI) with a separate prefixed inspection group, each partition in turn, the first available offset, count 10 and String format. JSON is serialized as UTF-8 string values. **Messaging -> Publish Message** can still send individual test positions; the Applications editor's Publish Application control publishes code, not messages.
+For current outputs select positions-matched-scoring or rqi-segments, not the old matched-v2 topic. See TOPICS_AND_FRONTEND.md for frontend data paths. Use broker **Messaging -> Batch fetch** (the actual available UI) with a separate prefixed inspection group, each partition in turn, the first available offset, count 10 and String format. JSON is serialized as UTF-8 string values. **Messaging -> Publish Message** can still send individual test positions; the Applications editor's Publish Application control publishes code, not messages.
 
 For raw -> normalized, find the same source event ID and speed_mps = speed_kmh / 3.6. For matched output, find source_event_ids containing that ID, source_position carrying the normalized payload, segment_id/direction_id, along_segment_m, match_quality and explicit matched/unmatched reasons. The S1 path should traverse HW_APPROACH -> HW_SLOW -> HW_RECOVERY. Missing GPS evidence reduces confidence; ambiguous/boundary observations remain explicitly unmatched, not assigned invented coverage. Match output is not RQI or a diagnosis of physical road damage.
 
@@ -118,7 +118,7 @@ In Broker Messaging -> Publish Message, select raw topic `batch-ao_-positions`, 
 
 Both ingested_at and processed_at are **required in raw input before validation**, even though normalization replaces them. An earlier assistant sample omitted these fields and caused invalid_position_dropped. Keep raw and normalized contracts distinct: do not add speed_mps or matcher fields to raw input. See ../schemas/position.json and ../fixtures/valid/position.json.
 
-Expected progression: normalizer position_output_confirmed -> matcher matched_position_output_confirmed -> increased received/published counters on partition 0 for this key. Inspect the matcher's actual output topic, not the raw input topic. Batch fetch: matched-v2, separate group such as batch-ao_-inspect-003, partition 0, first available offset, count 10, String. The observed ui-test-005 result at offset 0 retained source ID/run/trip and source speed 72 km/h -> 20 m/s, matched HW_APPROACH east, synthetic-highway-v1, distance zero, quality 0.5. GPS evidence unknown/no checks and null gradient are explicit limits, not fabricated evidence. Quality is not a calibrated probability.
+Expected progression: normalizer position_output_confirmed -> matcher matched_position_output_confirmed -> increased received/published counters on partition 0 for this key. Inspect the matcher's actual output topic, not the raw input topic. Batch fetch: current positions-matched-scoring output, separate group such as batch-ao_-inspect-003, partition 0, first available offset, count 10, String. The historical ui-test-005 result on matched-v2 at offset 0 retained source ID/run/trip and source speed 72 km/h -> 20 m/s, matched HW_APPROACH east, synthetic-highway-v1, distance zero, quality 0.5. GPS evidence unknown/no checks and null gradient are explicit limits, not fabricated evidence. Quality is not a calibrated probability.
 
 Do not use the actual normalizer/matcher group for inspection. Manual fetch does not remove records. The portal once returned zero despite First=Last=0 and Size=1, then fetched the same retained record successfully; no cause was established. Equal first/last displayed offsets alone do not establish emptiness. Live subscription showed an active Unsubscribe control but no messages; to test it, subscribe first, publish fresh unique raw input, and correlate a **new** matcher delivery confirmation/counter increase. If delivery is confirmed but display remains empty, compare exact output topic/cluster and use an independent Kafka reader; do not recreate topics or reset offsets based on a blank viewer.
 

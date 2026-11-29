@@ -1,8 +1,6 @@
-# Two-partition evidence update
-
-The previous single-partition-topic requirement has been removed. Keep existing `batch-ao_-road-evidence` with **2 partitions**; do not delete/recreate it solely to reduce the count. Deploy the updated passes/rqi image and update the IDE publisher code: all evidence writers explicitly select partition **0**, leaving partition 1 idle. RQI rejects evidence outside partition 0 rather than splitting aggregation state. Retention/history prerequisites remain unchanged. If an older writer already wrote to partition 1, the guard stops startup; inspect that history before an explicitly authorized fresh test-stream reset.
-
 # Pass aggregation and RQI demo — 29 November 2026
+
+**Current live bindings and frontend fields:** [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). All four workers are now user-reported running; supplied logs show HW_SLOW poor, HW_RECOVERY good and approach unknown. Current evidence topic is `batch-ao_-road-evidence-v2` with one partition. The setup instructions below are for reproduction; do not create additional topics if these already exist.
 
 ## What this adds
 
@@ -14,7 +12,7 @@ Observed local synthetic check: 1,108 positions -> nine pass observations (three
 
 ## Topic budget
 
-Six active topics total: raw positions, normalized positions, matched positions, sim-control, road-evidence and rqi-segments. Evidence combines pass/traffic/control types in one topic. If all six earlier test topics remain, adding the three below makes nine physical team topics, leaving one under the assumed ten-topic cap. Count any extra teammate-created topics before provisioning. See [CONNECTOR_BUDGET.md](CONNECTOR_BUDGET.md); the saved rules confirm ten connectors, while the topic ceiling is user-reported and awaits organizer confirmation.
+Six active topics total: raw positions, normalized positions, matched-scoring, sim-control, road-evidence-v2 and rqi-segments. Evidence combines pass/traffic/control types in one topic. Old matched-v2 and road-evidence are unused. Latest screenshot plus evidence-v2 creation implies eight physical topics if no further changes occurred; older historical topics may also exist. Count actual team topics before provisioning anything else; the frontend requires no additional topics. See [CONNECTOR_BUDGET.md](CONNECTOR_BUDGET.md); the saved rules confirm ten connectors, while the topic ceiling is user-reported and awaits organizer confirmation.
 
 ## Deploy in this order
 
@@ -26,23 +24,24 @@ Publish the updated shared image as the next unused version. The repository Dock
 | Topic | Partitions | Retention |
 | --- | --- | --- |
 | `batch-ao_-positions-matched-scoring` | 2 | Request/verify 24 hours |
-| `batch-ao_-road-evidence` | 2 supported (all evidence pinned to 0) | Request/verify 24 hours |
+| `batch-ao_-road-evidence-v2` | 1 currently; newer code also supports 2 | Request/verify 24 hours |
 | `batch-ao_-rqi-segments` | 2 | Suitable demo retention; request 24 hours for inspection |
 
-Only the organizers can change retention in the observed workspace. Their earlier change to normalized does not establish retention for these topics. Keep existing normalized input and its 24-hour setting. Do not delete existing topics to install this increment. If retained history is available on matched-v2, it can replace matched-scoring everywhere below; no duplicate matched topic is then needed. Inventory old topics too.
+Only the organizers can change retention in the observed workspace. Their earlier change to normalized does not establish retention for these topics. Keep existing normalized input and its 24-hour setting. Do not delete existing topics to install this increment. The current bindings below use matched-scoring; matched-v2 is historical and unused. Inventory old topics too.
 
 3. Change existing matcher's KAFKA_OUTPUT_TOPIC to `batch-ao_-positions-matched-scoring` and restart. Keep its input `batch-ao_-positions-normalized`. Output-topic change creates a new fingerprinted matching group, which replays the retained normalized stream and publishes matches into the fresh topic. This is intentional reprocessing; scoring dedupes stable source identities.
-4. Deploy two additional Transforms from the newly published image, one replica each:
+4. Deploy two additional Transforms from the newly published image, one replica each. Both fields ROAD_QI_STAGE and ROAD_QI_SCORING_PROFILE must be declared before publication. Condense requires draft -> start IDE -> edit/import declarations -> save -> publish a new version before a new field appears. Guided version is 0.0.7. Existing normalizer/matcher can retain their versions:
 
-| Variable | road-qi-passes | road-qi-rqi |
+
+| Variable | road-qi-passes | road-qi-scorer |
 | --- | --- | --- |
 | ROAD_QI_STAGE | `passes` | `rqi` |
 | ROAD_QI_SCORING_PROFILE | `proposed-dev` | `proposed-dev` |
-| KAFKA_INPUT_TOPIC | `batch-ao_-positions-matched-scoring` | `batch-ao_-road-evidence` |
-| KAFKA_OUTPUT_TOPIC | `batch-ao_-road-evidence` | `batch-ao_-rqi-segments` |
+| KAFKA_INPUT_TOPIC | `batch-ao_-positions-matched-scoring` | `batch-ao_-road-evidence-v2` |
+| KAFKA_OUTPUT_TOPIC | `batch-ao_-road-evidence-v2` | `batch-ao_-rqi-segments` |
 | KAFKA_CONSUMER_GROUP | `batch-ao_-passes-v1` | `batch-ao_-rqi-v1` |
 
-Use `deploy/condense/road-qi-passes-variables.json` and `road-qi-rqi-variables.json` as declaration templates; defaults for assigned connection/topic/group values remain blank. Fill the table values and existing private Kafka authentication. Preserve secrets/title when importing. All descriptions are under 45 characters. Worker groups gain an automatic config/geometry/layout fingerprint. Four processing deployments total (normalizer, matcher, passes, RQI), subject to full workspace limit <=10.
+Use `deploy/condense/road-qi-passes-variables.json` and `road-qi-rqi-variables.json` as declaration templates (the latter is for the deployment named road-qi-scorer); defaults for assigned connection/topic/group values remain blank. Fill the table values and existing private Kafka authentication. Preserve secrets/title when importing. All descriptions are under 45 characters. Worker groups gain an automatic config/geometry/layout fingerprint. Four processing deployments total (normalizer, matcher, passes, RQI), subject to full workspace limit <=10.
 
 5. In the browser IDE terminal, enter the checkout containing pyproject.toml and pull/install the new code. Existing publisher/worker env values are not assumed inherited by this shell. Use the connection exports in STREAMING_RUNBOOK.md, with raw input `batch-ao_-positions` and control `batch-ao_-sim-control`:
 
@@ -50,7 +49,7 @@ Use `deploy/condense/road-qi-passes-variables.json` and `road-qi-rqi-variables.j
 git pull --ff-only
 /tmp/road-qi-publisher/bin/python -m pip install '.[kafka]' \
   --index-url https://pypi.tuna.tsinghua.edu.cn/simple --timeout 60
-export KAFKA_EVIDENCE_TOPIC='batch-ao_-road-evidence'
+export KAFKA_EVIDENCE_TOPIC='batch-ao_-road-evidence-v2'
 /tmp/road-qi-publisher/bin/python -m sim.publish \
   --cycles 1 --speedup 10 --run-label scoring-demo
 ```
@@ -67,7 +66,7 @@ The authoritative strict schemas are `schemas/pass_observation.json` and `schema
 
 The RQI payload exposes `rqi`, `class`, heuristic `confidence`, evidence age/freshness fields, last observed score/class, explicit reasons, observed baseline/ratio, support counts, density, match quality, coverage, available score terms/weights and pass IDs. Null health penalties have zero available weights, not assumed healthy values. Speed evidence is mandatory; class is unknown without at least three independent vehicles in this dev profile. A score of zero is maximum proposed speed penalty, **not measured physical road roughness**. Aggregate latest revisions, not number of messages.
 
-BFF/browser must never get Kafka credentials. Backend may consume/upsert processed scores and serve views, but cannot take over pass/RQI calculations outside Condense. Always age against payload expires_at; never display an expired cached score as fresh merely because no new message arrived. Confidence is a proposed heuristic, not a probability.
+The browser must never get Kafka credentials; keep them private on the backend. Backend may consume/upsert processed scores and serve views, but cannot take over pass/RQI calculations outside Condense. Always age against payload expires_at; never display an expired cached score as fresh merely because no new message arrived. Confidence is a proposed heuristic, not a probability.
 
 ## Recovery and declared demo limits
 
@@ -81,4 +80,4 @@ Evidence may have two or more physical partitions. Every pass output and publish
 
 Both roles reconstruct committed history from zero, emit no committed-prefix outputs, and publish all per-input outputs before sync commit. Multiple outputs can duplicate if a crash occurs between delivery and commit; IDs/revisions are deterministic for an unchanged ordered input and profile. Deduplicate/upsert them. Each input partition stops at 100,000 records; no silent eviction/checkpoint or exactly-once guarantee. RQI aggregate state stays in the one evidence partition. Preserve fixed layout/history; use one replica initially.
 
-Verification for this commit is local, not a claim of live deployment. Focused checks cover S1, unknown/dense traffic, late traffic, independent vehicles/duplicates, expiry and replay/delivery failure. Live scoring installation and fresh output remain the next operator checks.
+Implementation verification included local checks; subsequent user logs now confirm live pass generation and HW_SLOW poor/HW_RECOVERY good/approach unknown outputs. Latest full RQI JSON and frontend delivery still need inspection. Focused checks cover S1, unknown/dense traffic, late traffic, independent vehicles/duplicates, expiry and replay/delivery failure. Next operator check is the latest RQI payload and frontend materialization, not another scoring installation.

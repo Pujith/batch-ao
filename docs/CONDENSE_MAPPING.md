@@ -1,13 +1,19 @@
-# Condense mapping — 29 November 2026
+# Current Condense pipeline mapping — 29 November 2026
 
-| Logical stage | Execution/owner | Input/key | Output/key | State/recovery |
-| --- | --- | --- | --- | --- |
-| Synthetic source | sim.publish in Condense development terminal (or another authorized generator host) | Packaged synthetic scenario | Raw positions keyed asset_id; separate controls keyed sim_run_id | Unique process/cycle namespace; bounded same-ID retry; no partial-run resume |
-| Normalize | Condense road-qi (earlier road-qi-v2); shared image defaults ROAD_QI_STAGE=normalize | batch-ao_-positions / asset_id | batch-ao_-positions-normalized-v2 / asset_id | Stateless; acknowledged output before sync input commit; at-least-once duplicate window |
-| Directed match | Live road-qi-matcher deployment ROAD_QI_STAGE=match | batch-ao_-positions-normalized-v2 / asset_id | batch-ao_-positions-matched-v2 / asset_id | Per-partition run/asset/trip state reconstructed from retained offset-zero input to committed prefix; fingerprinted group namespace |
-| Reference lookup | Packaged config/reference-segments.dev.json, loaded inside matcher | Truth-free directed synthetic geometry | No separate Kafka output | Immutable with image; parameters/geometry fingerprint changes group namespace |
-| Clock lifecycle | sim.publish | Scenario progression | batch-ao_-sim-control / run | Validated source sequence; downstream watermark/end barrier integration still open |
+Authoritative topic and frontend reference: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). Earlier normalized-v2/matched-v2 and road-evidence bindings are historical, not the current flow.
 
-The matching worker does no cross-key road aggregation or joins. Grouping passes by segment, quality evidence, health attribution, route/alert decisions and BFF materialization remain future stages and must execute according to the accepted spec’s Condense boundary.
+| Role / deployment | Input | Output | Key / behavior |
+| --- | --- | --- | --- |
+| IDE simulator | Synthetic scenario | `batch-ao_-positions` | asset_id, raw position |
+| Normalizer / new road-qi deployment | `batch-ao_-positions` | `batch-ao_-positions-normalized` | asset_id; normalized event_type remains position |
+| road-qi-matcher / match | `batch-ao_-positions-normalized` | `batch-ao_-positions-matched-scoring` | asset_id; matched_position with source_position and match diagnostics |
+| road-qi-passes / passes | `batch-ao_-positions-matched-scoring` | `batch-ao_-road-evidence-v2` | segment_id; pass_observation, nine new passes on verified scoring run |
+| IDE simulator evidence export | Explicit synthetic traffic and scenario clocks | `batch-ao_-road-evidence-v2` | segment_id for segment_traffic; sim_run_id for sim_control |
+| IDE simulator lifecycle | Scenario clock | `batch-ao_-sim-control` | sim_run_id; lifecycle source stream; scorer reads copied controls on evidence instead |
+| road-qi-scorer / rqi | `batch-ao_-road-evidence-v2` | `batch-ao_-rqi-segments` | segment_id; revisioned road scores, live poor/unknown/good outputs confirmed |
+| Planned dashboard BFF | rqi-segments + positions-matched-scoring (full prefixed names above) | Browser snapshot/live updates | Read-side projection only; no inference or Kafka secrets in browser |
+| Static reference | `config/reference-segments.dev.json` | Static map geometry | No Kafka topic; versioned, truth-free directed polylines |
 
-User logs and fetched matched-v2 output confirm one live normalization/matching test (ui-test-005 -> HW_APPROACH east). Continuous source publishing and live recovery remain outstanding. See TEAM_HANDOFF.md for evidence and naming history. A source topic must retain the complete uncompacted ordered history for this prototype’s recovery. No ephemeral disk checkpoint, durable database, exactly-once output or generic late-revision support is claimed. Multi-partition recovery is locally tested, with live proof still outstanding. See STREAMING_RUNBOOK.md for the 100,000-record per-partition bound, failure policies and actual broker restart acceptance steps, and CONNECTOR_BUDGET.md before adding a deployment.
+Scoring uses profile proposed-dev, one replica per deployed role and currently a one-partition evidence-v2 topic. Input-history reconstruction is bounded to 100,000 records per partition; preserve required offset-zero history and fixed layout. Latest repository routing also supports multi-partition evidence topics with all writers pinned to partition zero and nonzero lanes checked empty. Local state is not a production checkpoint/outbox or exactly-once guarantee.
+
+User logs now confirm finite live publishing, normalizer/matcher outputs, basic matcher restart recovery, pass generation and RQI classifications. A complete live RQI JSON payload and dashboard delivery are not yet verified. Full watermarks, broad confounders, late revisions, production checkpoints, hazards/routes/health stages remain future work.
