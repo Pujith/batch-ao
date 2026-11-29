@@ -1,5 +1,14 @@
 # AI assistance disclosure
 
+## 29 November 2026 — separate Vite and API deployments
+
+- Tool: OpenAI Copilot SDK in VS Code. Removed the combined Vercel web build/bundle settings and configured the Vite app to use the public API origin by default, while keeping local development on its `/api` proxy; updated standalone deployment documentation.
+- Verification: `git diff --check` passed. npm is unavailable in this environment, so the web production build was not run; the standalone Vercel deployment has not been verified. The API origin is owner-supplied and may be overridden with `VITE_API_BASE`.
+
+## 29 November 2026 — support backend deployment without web assets
+
+- OpenAI ChatGPT/Codex investigated Render startup logs showing GET/HEAD `/` failed because `web/dist` was missing after a Python-only build. Made static mounting conditional on the build directory, with a JSON API landing response when absent. Added regressions for both hosting modes and documented Render/Vercel settings. All 41 BFF mock/API/Kafka tests passed locally; git diff --check passed. Local tests used Python 3.14; the reported Render runtime is Python 3.12.8.
+
 ## 29 November 2026 — correct delivery decision time across input streams
 
 - OpenAI ChatGPT/Codex investigated user-supplied live decision payloads and 1,014 skipped evaluations. Corrected routing to use each vehicle observation's time for ETA and arrival, prevent RQI from advancing vehicle time, and exclude future road scores from earlier evaluations.
