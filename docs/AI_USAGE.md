@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — Vercel mock API deployment preparation
+
+- Tool: OpenAI Copilot SDK in VS Code. Added Vercel's FastAPI entrypoint, API runtime dependencies and explicit function bundle files, and updated the deployment handoff for a mock-mode API on Vercel. Kafka mode remains deferred until an always-on reader and durable read model are available.
+- Verification: not run. Python and npm are unavailable in the current environment; no Vercel deployment or Kafka connection was attempted.
+
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 
 - Tool: Anthropic Claude (Claude Code) with the third-party Hallmark design skill (nutlope/hallmark, MIT, installed project-level; Together AI features unused). Produced `web/`, `mobile/`, `shared/`, `api/` (mock, Kafka and file-replay BFF), `DESIGN.md`, `tests/test_bff_kafka.py`, FRONTEND.md and the Vercel deployment handoff. React, Vite, TypeScript, FastAPI, uvicorn and Red Hat fonts are third-party (open-source licences).
