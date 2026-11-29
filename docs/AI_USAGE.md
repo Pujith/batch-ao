@@ -10,6 +10,11 @@
 - Tool: OpenAI Copilot SDK in VS Code. Added Vercel's FastAPI entrypoint and explicit function bundle files. Deployment logs showed Vercel installs required Python packages from `pyproject.toml`, so FastAPI/Uvicorn are declared as project dependencies rather than optional extras or root `requirements.txt` entries. Updated the deployment handoff for mock mode. Kafka mode remains deferred until an always-on reader and durable read model are available.
 - Verification: JSON and whitespace checks passed. Python and npm are unavailable in the current environment; no local test suite or Vercel deployment was run.
 
+## 29 November 2026 — hard-coded production frontend/API origins
+
+- Tool: OpenAI Copilot SDK in VS Code. Added production defaults for the deployed API base and web CORS origin so the web/API deployment works without Vercel environment variables. Existing environment variables remain optional overrides for other domains.
+- Verification: Added a focused API test for default CORS behavior. Ran repository whitespace checks; deployment still needs verification on Vercel.
+
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 
 - Tool: Anthropic Claude (Claude Code) with the third-party Hallmark design skill (nutlope/hallmark, MIT, installed project-level; Together AI features unused). Produced `web/`, `mobile/`, `shared/`, `api/` (mock, Kafka and file-replay BFF), `DESIGN.md`, `tests/test_bff_kafka.py`, FRONTEND.md and the Vercel deployment handoff. React, Vite, TypeScript, FastAPI, uvicorn and Red Hat fonts are third-party (open-source licences).

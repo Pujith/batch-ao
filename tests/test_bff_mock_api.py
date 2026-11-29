@@ -22,6 +22,25 @@ def load_app(source: str, **extra):
 
 
 @unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
+class DefaultCorsTests(unittest.TestCase):
+    def test_production_web_origin_is_allowed_when_cors_env_is_unset(self):
+        keys = ('BFF_SOURCE', 'BFF_CORS_ORIGINS')
+        saved = {key: os.environ.get(key) for key in keys}
+        os.environ.pop('BFF_CORS_ORIGINS', None)
+        main = load_app('mock')
+        try:
+            response = TestClient(main.app).get(
+                '/api/meta',
+                headers={'Origin': 'https://batch-ao-7khc.vercel.app'},
+            )
+            self.assertEqual(response.headers.get('access-control-allow-origin'), 'https://batch-ao-7khc.vercel.app')
+        finally:
+            for key, value in saved.items():
+                os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
+            importlib.reload(main)
+
+
+@unittest.skipUnless(HAVE_API, 'fastapi/httpx not installed')
 class MockPhase23Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
