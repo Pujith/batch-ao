@@ -1,5 +1,12 @@
 # AI assistance disclosure
 
+## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
+
+- Tool: Anthropic Claude (Claude Code) with the third-party Hallmark design skill (nutlope/hallmark, MIT, installed project-level; Together AI features unused). Produced `web/`, `mobile/`, `shared/`, `api/` (mock, Kafka and file-replay BFF), `DESIGN.md`, `tests/test_bff_kafka.py`, FRONTEND.md and the Vercel deployment handoff. React, Vite, TypeScript, FastAPI, uvicorn and Red Hat fonts are third-party (open-source licences).
+- Phases 2 and 3 added later the same day: route comparison, deliveries, unified alerts, vehicle health, idle and pipeline/truth views in both apps, backed by clearly labelled mock logic in `api/ops.py` (no pipeline stage exists for them) and "not deployed" answers in Kafka mode. A fresh simulator run was published to the shared broker at the user's request to verify Phase 1 end to end.
+- Verification: Python tests pass (13 for the Kafka source with broker doubles, plus API end-to-end tests that need FastAPI); both apps pass `tsc -b` and `vite build`; static Hallmark lint clean; browser checks against the mock BFF, a file replay of real pipeline output and the live Kafka topics through the BFF (read-only). One bug found and fixed in review: a silent stalled stream stayed "Live". Not verified: hosted deployment, BFF container image, PWA offline mode, render lint.
+- The Kafka credentials were loaded from the local ignored environment file by the user's instruction for read-only checks and never printed or committed.
+
 ## 29 November 2026 — current topic inventory and frontend integration handoff
 
 - User requested purpose/usage of every topic and frontend data-source guidance. Added TOPICS_AND_FRONTEND with six active streams, two unused recent topics, two older historical names with uncertain existence, writers/readers/keys, exact JSON paths, revision/run projection rules, geometry coordinates, backend-only Kafka access and dedicated groups. Recorded current evidence-v2 one-partition input and scorer display name; old bindings are labelled historical.

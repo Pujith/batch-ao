@@ -1,6 +1,6 @@
 # Configure26 technology baseline
 
-Selected 28 November 2026 as the engineering baseline. Update 29 November: user logs and fetched matched-v2 output confirm one live Python/Kafka normalization and directed synthetic matching flow. Latest full image/dependency inventory, continuous simulation, live replay recovery and durable storage remain unverified. API/frontend/persistence entries below are planned choices, not implemented deliverables. Current tests use unittest; pytest/Vitest/Playwright remain baseline plans. See [TEAM_HANDOFF.md](TEAM_HANDOFF.md) and [STATUS.md](STATUS.md).
+Selected 28 November 2026 as the engineering baseline. **Update 29 November (frontend):** the rows for persistence, frontend, UI and map below were revised to what was built and decided; the BFF is implemented in `api/` with mock, Kafka and file-replay sources. See [FRONTEND.md](FRONTEND.md) and [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md). Update 29 November: user logs and fetched matched-v2 output confirm one live Python/Kafka normalization and directed synthetic matching flow. Latest full image/dependency inventory, continuous simulation, live replay recovery and durable storage remain unverified. API/frontend/persistence entries below are planned choices, not implemented deliverables. Current tests use unittest; pytest/Vitest/Playwright remain baseline plans. See [TEAM_HANDOFF.md](TEAM_HANDOFF.md) and [STATUS.md](STATUS.md).
 
 | Layer | Choice | Responsibility |
 | --- | --- | --- |
@@ -10,10 +10,10 @@ Selected 28 November 2026 as the engineering baseline. Update 29 November: user 
 | Contracts/config | JSON Schema 2020-12/jsonschema implemented; Pydantic v2 and PyYAML remain optional baseline | Versioned models, explicit wire-schema validation and nullable production/proposed dev parameters |
 | Geometry | pyproj implemented; Shapely remains optional baseline | Directed polyline matching/buffering using a suitable metric CRS, explicit coordinate order conversion |
 | API/BFF | FastAPI and Uvicorn | Read processed outputs, materialize app views, expose REST snapshots and Server-Sent Events |
-| Persistence | PostgreSQL with psycopg | App projections/history, idempotent upserts and processor checkpoints if reachable from Condense; calculation remains in deployed Condense processors |
-| Frontend | React, TypeScript and Vite | Fleet dashboard and responsive driver-facing view |
-| UI | Tailwind CSS | Consistent responsive layout and visual states |
-| Map | Leaflet stable 1.x | Synthetic directed road overlays, vehicles and hazards; optional licensed basemap independent of detection |
+| Persistence | **None (decided 29 Nov)**: BFF keeps state in memory and rebuilds by replaying topics | PostgreSQL remains a possible later addition behind the same API; calculation stays in Condense processors |
+| Frontend | React 19, TypeScript and Vite 8 (implemented) in `web/` and `mobile/` | Fleet dashboard and the driver PWA (installable web app; no native app). Hosted on Vercel; see [FRONTEND.md](FRONTEND.md) |
+| UI | Plain CSS with Hallmark Furrow design tokens (`shared/design`), light only. Tailwind was not used | See [../DESIGN.md](../DESIGN.md) |
+| Map | Generated SVG survey sheet, **tile-free, no map library or provider** (decided 29 Nov) | Synthetic directed road overlays, vehicles and hazards |
 | Tests | pytest, Vitest, one Playwright end-to-end smoke path | Core/scenario tests, UI logic and live-view integration |
 | Local packaging | uv for Python, npm for web, Docker Compose for supporting services | Reproducible locked dependencies and local API/database setup; event core still runs on Condense |
 

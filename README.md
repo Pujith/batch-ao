@@ -4,6 +4,8 @@ Implementation base: [build specification](docs/CONFIGURE26_BUILD_SPEC.md).
 Technology decisions: [TECH_STACK.md](docs/TECH_STACK.md).
 Teammates and AI assistants: start with [TEAM_HANDOFF.md](docs/TEAM_HANDOFF.md) for deployment roles, verified output, troubleshooting and the reading order.
 
+**Frontend deployment handoff (Vercel):** [FRONTEND_DEPLOYMENT_HANDOFF.md](docs/FRONTEND_DEPLOYMENT_HANDOFF.md); structure and components: [FRONTEND.md](docs/FRONTEND.md); design: [DESIGN.md](DESIGN.md).
+
 **Frontend topic/data guide:** [TOPICS_AND_FRONTEND.md](docs/TOPICS_AND_FRONTEND.md). Use rqi-segments for scores and positions-matched-scoring for vehicle markers through a backend consumer.
 
 New scoring stage and frontend contract: [SCORING_RUNBOOK.md](docs/SCORING_RUNBOOK.md).
@@ -86,3 +88,27 @@ All generated data is synthetic. Existing simulator samples in `data/` are refer
 `python -m sim.publish --cycles 0 --speedup 1` publishes continuously after installing `.[kafka]` and configuring the assigned connection, raw topic and KAFKA_CONTROL_TOPIC in that terminal. It prompts for a missing SASL password. Use `--cycles 1 --speedup 10` for a finite first test. Run/cycle IDs are unique; retries preserve event IDs and signals use scenario time. Ground truth is never published to inference topics.
 
 Deploy a separate instance of the same image with ROAD_QI_STAGE=match, normalized input, matched output and a separate group base. The matcher appends a configuration fingerprint to the group and reconstructs retained input from offset 0 on assignment. A fixed partition layout, consistent CRC32 asset keys, immutable full input history and ordered per-vehicle events are explicit prototype limits. Keep one replica for the first live verification. It does not calculate RQI. See [STREAMING_RUNBOOK.md](docs/STREAMING_RUNBOOK.md) for the four-topic plan, import templates, exact setup/inspection commands and recovery tests.
+
+## Web dashboard, driver PWA and mock API (Phase 1)
+
+`web/` (fleet manager), `mobile/` (driver PWA) and `api/` (mock BFF) are separate from the Condense image; the root `.dockerignore` allow-list keeps them out of the build context. Design system: [DESIGN.md](DESIGN.md) (Hallmark, Furrow theme). The API serves synthetic fixtures labelled `source: "mock"` until the real pipeline outputs are wired.
+
+```sh
+uv run --no-project --python 3.12 --with-requirements api/requirements.txt uvicorn api.main:app --port 8000
+npm --prefix web install && npm --prefix web run dev      # http://localhost:5173
+npm --prefix mobile install && npm --prefix mobile run dev # http://localhost:5174/?vehicle=TRUCK_001
+```
+
+### BFF data sources (mock, Kafka, file replay)
+
+`BFF_SOURCE=mock` (default) serves fixtures. `BFF_SOURCE=kafka` makes `api/kafka_source.py` consume the processed outputs `rqi_segment` and `matched_position` (read-only; explicit partition assignment, no offset commits, bounded replay of the position topic, reconnect with backoff) and join them with the bundled truth-free road map. It never computes scores; there is no hazard or alert stage yet, so those are reported as unavailable (`capabilities` in `meta`) rather than derived. Freshness is evaluated against payload `expires_at` on the scenario clock, so an expired score shows as stale/unknown, never fresh.
+
+Set these in the shell that starts the API (values are never read from the repo and never reach the browser): `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD` (SASL only), `KAFKA_TOPIC_PREFIX`, `KAFKA_RQI_TOPIC` (for example `batch-ao_-rqi-segments`), `KAFKA_MATCHED_TOPIC` (for example `batch-ao_-positions-matched-scoring`) and `KAFKA_CONSUMER_GROUP` (prefixed; used only as the client group id). Topic names must start with the assigned prefix.
+
+```sh
+BFF_SOURCE=kafka uv run --no-project --python 3.12 \
+  --with-requirements requirements.txt --with-requirements api/requirements.txt \
+  uvicorn api.main:app --port 8000
+```
+
+`GET /healthz` reports `kafka_connected`; `meta.kafka` in every response has message age and applied/dropped counts. To check the API and UI offline against real pipeline output without a broker, set `BFF_REPLAY_FILE` to a JSONL capture of `rqi_segment` and `matched_position` events (source shows as file replay). Not yet verified against the live broker.

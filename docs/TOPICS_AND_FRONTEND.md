@@ -12,7 +12,7 @@ Updated 29 November 2026 (IST). This is the **current topic/binding reference**,
 
 Use `batch-ao_-road-evidence-v2` only for an optional pass/traffic diagnostics view. Raw input and simulation clock topics are not road-score feeds. The current app does not publish hazard, route-cost, SLA, health-attribution or charging-station decisions; do not invent those as live data.
 
-The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. This repository does not yet provide a running HTTP/SSE API: endpoint names/authentication/hosting must be agreed with the frontend implementer, not assumed to exist.
+The **backend/BFF reads Kafka**, materializes these outputs and serves JSON/streaming updates to the browser. Never connect the browser directly to Kafka or embed Kafka credentials in frontend code, build-time Vite variables or downloadable config. The BFF may project/dedupe/display outputs; pass aggregation and RQI calculation stay inside Condense. The repository now provides a BFF in `api/` (REST and Server-Sent Events, Kafka mode reads exactly these two topics) and the apps in `web/` and `mobile/`; see [FRONTEND.md](FRONTEND.md). Hosting is the open item: frontends on Vercel, BFF on a long-running host, see [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
 
 ## Active topic inventory (six logical streams)
 

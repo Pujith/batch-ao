@@ -1,5 +1,7 @@
 # Platform integration gates — updated 29 November 2026 (IST)
 
+**Frontend deployment gates (new):** (1) choose and provision a long-running HTTPS host for the BFF; (2) prove the Kafka brokers accept connections from that host and ask the owner whether a TLS listener exists (the current link is SASL_PLAINTEXT); (3) set `BFF_CORS_ORIGINS` and `VITE_API_BASE` to the real origins; (4) confirm topic retention and publish a fresh run for the live demo; (5) test the PWA offline state and the untested `api/Dockerfile`. Details: [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
+
 **Current status supersedes older gates below:** all four workers now run and supplied logs confirm live HW_SLOW poor/HW_RECOVERY good/approach unknown, nine new passes and RQI role replay of nine records without republishing. Current evidence input is road-evidence-v2. Next is latest JSON inspection and frontend/BFF; use [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). The earlier live-scoring deployment gate below is historical.
 
 **Scoring update:** deploy the new passes/rqi roles per [SCORING_RUNBOOK.md](SCORING_RUNBOOK.md), verify fresh retained matched/evidence topics, run publisher with KAFKA_EVIDENCE_TOPIC, and inspect RQI revisions. Finite live normalization/matching and basic matcher restart reconstruction are now verified; previous open references to those gates are historical. Scoring live recovery, full pass/RQI spec and dashboard remain open.
