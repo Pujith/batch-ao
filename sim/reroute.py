@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from importlib.resources import files
 import hashlib
 import json
+import logging
 import math
 import time
 
@@ -12,6 +13,9 @@ from core.contracts import validate
 from core.events import utc_text
 from core.routing import polyline_length_m
 from sim.generate import drive, positions
+
+
+LOG = logging.getLogger(__name__)
 
 
 class DecisionReader:
@@ -40,12 +44,19 @@ class DecisionReader:
     def choose(self, run_id, at_time, stop, timeout_s=30):
         deadline = time.monotonic() + timeout_s
         latest = None
+        received = 0
+        matching = 0
         while not stop.is_set() and time.monotonic() < deadline:
             message = self.consumer.poll(.2)
             if message is None:
-                if latest is not None and latest['payload']['recommended_route_id'] == 'R_B':
-                    return 'R_B'
+                if latest is not None:
+                    payload = latest['payload']
+                    if (payload['recommended_route_id'] == 'R_B' and payload['job']['status'] == 'active'
+                            and payload['current']['segment_id'] == 'HW_APPROACH'
+                            and any(r['route_id'] == 'R_B' for r in payload['routes'])):
+                        return 'R_B'
                 continue
+            received += 1
             if message.error():
                 raise RuntimeError('sim_decisions_poll_failed_' + error_label(message.error()))
             try:
@@ -55,17 +66,16 @@ class DecisionReader:
                 validate(event, 'route_costs')
             except (ValueError, TypeError, KeyError):
                 continue
-            payload = event['payload']
             if (event['sim_run_id'] == run_id and event['asset_id'] == 'TRUCK_004'
                     and event['job_id'] == 'JOB_9924' and event['event_time'] <= at_time
-                    and payload['job']['status'] == 'active'
-                    and payload['current']['segment_id'] == 'HW_APPROACH'
                     and (datetime.fromisoformat(at_time) - datetime.fromisoformat(event['event_time'])).total_seconds() <= 60
-                    and any(r['route_id'] == 'R_B' for r in payload['routes'])
                     and (latest is None or event['revision'] > latest['revision'])):
+                matching += 1
                 latest = event
         if stop.is_set():
             return None
+        LOG.error('sim_route_wait_timeout run=%s received=%s matching=%s recommended=%s',
+                  run_id, received, matching, latest['payload']['recommended_route_id'] if latest else 'none')
         raise RuntimeError('sim_reroute_recommendation_timeout')
 
     def close(self):

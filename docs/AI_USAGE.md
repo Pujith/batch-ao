@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — late-score rerouting recovery
+
+- OpenAI ChatGPT/Codex reproduced a fork-wait timing defect with an offline regression: RQI arriving after the fourth truck stopped was stored without triggering a recommendation. Accepted RQI now triggers route recalculation at the existing vehicle clock. The source honors newer withdrawn advice and logs safe authored runtime labels plus route-wait counters.
+- All 134 tests passed locally, including the previously failing delayed-score feedback chain and error-label privacy checks. Update decisions before simulator; no environment changes. Original live generic RuntimeError does not prove the exact cause; hosted rollout remains unverified.
+
 ## 29 November 2026 — documentation and AI-context reconciliation
 
 - OpenAI ChatGPT/Codex refreshed README, team handoff, status/open items, Condense mapping/budget, technology baseline, topic/frontend guidance, deployment handoff, decision/scoring/streaming/matching guides and simulator import notes. Added docs/AI_CONTEXT.md as the repository entrypoint for future assistants and updated the workspace living context.

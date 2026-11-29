@@ -22,10 +22,12 @@ Frontend default API origin is in shared/src/api.ts and VITE_API_BASE overrides 
 
 ## Verification and unresolved work
 
-132 tests passed locally after teammate integration at a16ccc6. The full offline source-to-decisions feedback test confirms all detour matches, avoidance of HW_SLOW by truck 4, adoption of R_B and completion. Docker build and latest hosted diversion still need verification. Earlier live evidence includes 1108 input positions, matcher replay of 1110 records, supported poor/good/unknown road scores, delivery route/alert events and Render ingestion.
+134 tests passed locally after the late-score rerouting fix. The full offline source-to-decisions feedback test confirms all detour matches, avoidance of HW_SLOW by truck 4, adoption of R_B and completion. Docker build and latest hosted diversion still need verification. Earlier live evidence includes 1108 input positions, matcher replay of 1110 records, supported poor/good/unknown road scores, delivery route/alert events and Render ingestion.
 
 A delivery timing defect was fixed in f0f51d1; older JOB_9921 400-second delay is unverified. Each vehicle's position time now drives its arrival/ETA and future road scores are excluded from earlier calculations. Keep the synthetic scenario clock distinct from processing wall time.
 
 Preserve history and fixed layouts. Matching/pass/scoring reconstruction starts at offset zero and is bounded at 100000 records per input partition. Do not reset offsets to bypass missing history. Evidence writers pin to partition 0. Verify all effective retention and organizer quotas; six intended deployments and seven logical topics exclude unrelated/old workspace components. Do not delete data or deployments without owner authorization.
 
 Keep source changes scoped, preserve unrelated local modifications, record AI assistance in AI_USAGE.md and update this context/status after substantive changes. Never store or request passwords/tokens in documentation. Accepted build specification and historical evidence remain references for intended scope and past observations.
+
+A reproduced fork-wait deadlock is fixed: accepted RQI updates trigger route recalculation at the existing vehicle clock. Update decisions first, simulator second; environment values are unchanged. Source logs now expose safe sim_* RuntimeError labels and route-wait diagnostics. Original live generic error remains insufficient to prove its exact cause.

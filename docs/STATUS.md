@@ -27,8 +27,10 @@ Latest read-only backend observation on 29 November reported run `road-demo-b99f
 
 ## Tests and operating limits
 
-All 132 tests passed locally after integrating teammate changes. The suite covers contracts, core logic, broker doubles, BFF responses and a complete offline feedback-driven rerouting chain. Local Python was 3.14; the root image uses Python 3.12 and Render logs report 3.12.8. Docker build and the latest live rerouting rollout remain unverified.
+All 134 tests passed locally after fixing late-score route recalculation and simulator diagnostics. The suite covers contracts, core logic, broker doubles, BFF responses and a complete offline feedback-driven rerouting chain. Local Python was 3.14; the root image uses Python 3.12 and Render logs report 3.12.8. Docker build and the latest live rerouting rollout remain unverified.
 
 Matching/pass/scoring recovery requires retained offset-zero history, fixed partition layout and a 100000-record input budget per partition. The BFF keeps projections in one process and rebuilds from retained topics. Durable checkpoints, outbox, full watermarks/late corrections and broad production load/crash proof remain future work. Normalized retention is user-reported as one day; other effective topic settings need a current broker check.
 
 Next action is the [simulator rollout](SIMULATOR_RUNBOOK.md#upgrade-and-new-variables), followed by a hosted live walkthrough and recording. Keep synthetic/proposed labels, unknown detour quality and unsupported signals visible.
+
+The reported source RuntimeError near 1,100 positions prompted a reproduced late-RQI fork-wait regression. Decisions now recalculate on RQI arrival without advancing the vehicle clock; source logs expose authored error labels and wait counters. Deploy updated decisions, then simulator; bindings are unchanged. Exact original live cause and the new hosted outcome remain unverified.

@@ -124,6 +124,7 @@ class RoutePlanner:
                 self.counts['older_rqi'] += 1
                 return []
             self.rqi[key] = event
+            trigger = 'rqi'
             for jk, job in self.jobs.items():
                 if jk[0] == run and any((event['segment_id'], event['direction_id']) in self._refs(r)
                                         for r in job['payload']['candidate_routes']):

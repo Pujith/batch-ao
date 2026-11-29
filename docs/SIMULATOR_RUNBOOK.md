@@ -66,4 +66,12 @@ Publish one new image and update matcher, passes, scorer and decisions first, th
 
 Render's backend and the existing frontend already load the detour geometry. Select the new run and JOB_9924, show recommendation R_B, then follow TRUCK_004 onto the detour and show its route-change reason and completed delivery. Preserve the explicit synthetic source label. At normal speed the probe phase takes roughly eight minutes. Speedup 10 compresses that phase to roughly a minute and advances the scenario clock faster than wall time.
 
+### Runtime failure near 1,100 positions
+
+A reproduced timing defect allowed TRUCK_004 to wait at the fork while late road scores were stored without recalculating its recommendation. The decision worker now reevaluates active jobs on accepted RQI updates using the existing vehicle scenario clock. It does not advance that clock to the score timestamp.
+
+Publish this fix and update `road-qi-decisions` first, then `road-qi-simulator`. Environment values and topic bindings stay unchanged. Keep the normalizer, matcher, passes and scorer running on the rerouting release. Expect `sim_waiting_for_route`, then `sim_route_accepted` and continued position progress.
+
+The original `sim_failed type=RuntimeError` alone cannot establish the live cause. The source now also prints its authored error label. A route timeout prints `sim_route_wait_timeout` with received/matching decision counts and the latest recommendation, followed by `sim_reroute_recommendation_timeout`. If it persists, collect those lines and decision-worker logs for the same run. A newer withdrawal supersedes an earlier alternative recommendation.
+
 Verification covers a full offline chain with genuine planner feedback, all three detour matches, no HW_SLOW traversal by TRUCK_004, route adoption and completed delivery, plus superseded and foreign-run decision rejection. Docker build and hosted rollout remain to be checked in Condense.

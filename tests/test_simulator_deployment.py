@@ -3,7 +3,8 @@ import json
 import os
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from adapters.condense.app import main
 from sim import publish
@@ -54,3 +55,17 @@ class SimulatorDeploymentTests(unittest.TestCase):
             planner._install_jobs('four-truck-test', position, NOW)
         self.assertEqual(planner.counts['jobs_installed'], 4)
         self.assertEqual(planner.jobs[('four-truck-test', 'JOB_9924')]['asset_id'], 'TRUCK_004')
+
+    def test_authored_runtime_label_is_logged_without_arbitrary_exception_text(self):
+        env = {'KAFKA_BOOTSTRAP_SERVERS': 'example:9092', 'KAFKA_SECURITY_PROTOCOL': 'PLAINTEXT',
+               'KAFKA_TOPIC_PREFIX': 't_', 'KAFKA_INPUT_TOPIC': 't_positions',
+               'KAFKA_CONTROL_TOPIC': 't_control'}
+        modules = {'confluent_kafka': SimpleNamespace(Producer=Mock()),
+                   'confluent_kafka.admin': SimpleNamespace(AdminClient=Mock())}
+        for message, visible in [('sim_delivery_unconfirmed', True), ('private error details', False)]:
+            with self.subTest(message=message), patch.dict(os.environ, env, clear=True), \
+                    patch('sys.argv', ['publisher']), patch.dict('sys.modules', modules), \
+                    patch.object(publish, 'ensure_topics', side_effect=RuntimeError(message)), \
+                    self.assertLogs(publish.LOG, level='ERROR') as logs, self.assertRaises(SystemExit):
+                publish.main()
+            self.assertEqual(message in ' '.join(logs.output), visible)

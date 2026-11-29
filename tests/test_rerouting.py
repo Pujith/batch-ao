@@ -22,6 +22,12 @@ NOW = '2026-11-29T00:00:00.000Z'
 
 class ReroutingTests(unittest.TestCase):
     def test_fourth_truck_follows_real_recommendation_and_completes_detour_job(self):
+        self.verify_rerouting(delay_scores=False)
+
+    def test_scores_arriving_while_fourth_truck_waits_trigger_rerouting(self):
+        self.verify_rerouting(delay_scores=True)
+
+    def verify_rerouting(self, delay_scores):
         refs, config = load_bundle()
         matcher = DirectedMatcher(refs, config)
         passes = PassBuilder(refs, load_parameters())
@@ -29,6 +35,7 @@ class ReroutingTests(unittest.TestCase):
         planner = load_planner({'ROAD_QI_ROUTING_PROFILE': 'proposed-dev'})
         source, matched, outputs = [], [], []
         latest = {}
+        pending_scores = []
 
         def decisions(event):
             for output in planner.handle(event, NOW):
@@ -38,7 +45,10 @@ class ReroutingTests(unittest.TestCase):
 
         def evidence(event):
             for output in scorer.handle(event, NOW):
-                decisions(output)
+                if delay_scores:
+                    pending_scores.append(output)
+                else:
+                    decisions(output)
 
         def send(producer, topic, event, key, stop, **kwargs):
             if topic == 'raw':
@@ -53,6 +63,9 @@ class ReroutingTests(unittest.TestCase):
 
         class Feedback:
             def choose(self, run_id, at_time, stop):
+                for score in pending_scores:
+                    decisions(score)
+                pending_scores.clear()
                 result = latest['TRUCK_004']
                 if result['payload']['recommended_route_id'] != 'R_B':
                     raise AssertionError(result['payload'])

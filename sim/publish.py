@@ -13,6 +13,7 @@ import json
 import logging
 import math
 import os
+import re
 from pathlib import Path
 import signal
 import sys
@@ -128,6 +129,7 @@ def publish_cycle(config, producer, topic, control_topic, run_id, start, seed, s
         if c.get('reroute_fourth'):
             from sim.reroute import rerouting_positions
             def choose(run, at_time, stopped):
+                LOG.info('sim_waiting_for_route run=%s asset=TRUCK_004 job=JOB_9924', run)
                 route = route_reader.choose(run, at_time, stopped)
                 if stopped.is_set():
                     raise PublishStopped()
@@ -227,7 +229,7 @@ def main():
         LOG.info('sim_stopped')
     except Exception as error:
         LOG.error('sim_failed type=%s', type(error).__name__)
-        if isinstance(error, ConfigurationError):
+        if isinstance(error, ConfigurationError) or re.fullmatch(r'sim_[A-Za-z0-9_]+', str(error)):
             LOG.error('%s', error)
         raise SystemExit(1)
     finally:
