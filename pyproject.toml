@@ -24,12 +24,6 @@ dev = ["pytest>=8", "ruff"]
 [tool.vercel]
 entrypoint = "api.main:app"
 
-[tool.vercel.scripts]
-build = "npm --prefix web ci && npm --prefix web run build"
-
-[tool.vercel.fastapi.static]
-cdn = true
-
 [project.scripts]
 configure-sim = "sim.generate:main"
 configure-publish = "sim.publish:main"

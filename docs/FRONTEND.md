@@ -51,7 +51,7 @@ npm --prefix web run build      # tsc -b && vite build, output web/dist
 npm --prefix mobile run build   # output mobile/dist
 ```
 
-Both dev servers proxy `/api` to `http://localhost:8000`. In the combined hosted dashboard/API deployment, the web app calls same-origin `/api` paths. `VITE_API_BASE` is only needed when a frontend is deployed separately from the BFF.
+Both dev servers proxy `/api` to `http://localhost:8000`. In production, the standalone web app calls the public API origin configured by `VITE_API_BASE`, defaulting to the current API deployment URL in `shared/src/api.ts`.
 
 ## Components
 
@@ -84,7 +84,7 @@ The vehicle is chosen with the `vehicle` query parameter (default `TRUCK_001`).
 | File | Contents |
 | --- | --- |
 | `types.ts` | Types of every API response (`Meta`, `Segment`, `RqiRecord`, `Vehicle`, `Hazard`, `Alert`, `DriverMe`, `Snapshot`) |
-| `api.ts` | REST client and `openStream`: SSE with exponential backoff and a stall watchdog (a silent stream older than 8 s is treated as dropped). Uses same-origin by default; `VITE_API_BASE` is an optional override |
+| `api.ts` | REST client and `openStream`: SSE with exponential backoff and a stall watchdog (a silent stream older than 8 s is treated as dropped). Uses the public API origin in production; `VITE_API_BASE` overrides it |
 | `format.ts` | IST time formatting, age labels, metre formatting, class labels. Times are stored in UTC and shown in IST |
 | `geo.ts` | Latitude/longitude to SVG projection (`makeProjector`); no basemap |
 

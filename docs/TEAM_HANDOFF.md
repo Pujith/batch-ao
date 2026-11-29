@@ -33,7 +33,7 @@ The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batc
 | 2: routes, deliveries, delivery alerts | Built (Routes, Deliveries, Alerts; driver delivery, route, delay warning) | **Real after the `decide` stage is deployed** and `KAFKA_DECISIONS_TOPIC` is set; mock fixtures otherwise |
 | 3: vehicle health, maintenance, idle, truth | Built | Mock fixtures only; no health or idle stage. Truth versus detected and BFF health are real |
 
-The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; the dashboard and mock BFF are configured for one Vercel deployment, while Kafka mode remains an external-reader architecture.
+The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; the Vite dashboard (`web/`) is deployed separately from the public API, while Kafka mode requires an always-on reader and durable projection.
 
 ## Verified evidence
 
@@ -49,7 +49,7 @@ The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), 
 
 | File | Purpose |
 | --- | --- |
-| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** combined Vercel dashboard/API project, optional mobile deployment, Kafka gates and verification checklist |
+| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** standalone Vercel dashboard, separate public API, optional mobile deployment, Kafka gates and verification checklist |
 | [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) | Phase 2 route cost and SLA stage: topics, deployment steps, behaviour and limits |
 | [FRONTEND.md](FRONTEND.md) | Frontend/BFF package structure, components, API contract, rules |
 | [../DESIGN.md](../DESIGN.md) | Locked design system (Furrow, light only) |

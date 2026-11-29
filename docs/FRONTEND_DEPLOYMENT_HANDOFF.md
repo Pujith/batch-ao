@@ -8,12 +8,13 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 
 | Deployable | Folder | Type | Where it goes |
 | --- | --- | --- | --- |
-| Fleet dashboard + mock BFF | `web/`, `shared/`, `api/` | Vite SPA and FastAPI function on the same origin | One Vercel project from repository root |
+| Fleet dashboard | `web/`, `shared/` | Standalone Vite SPA | Vercel project rooted at `web/`, including source files from `shared/` |
+| BFF API | `api/` and its dependencies | FastAPI HTTP API | Separate public API deployment; use an always-on host for Kafka mode |
 | Driver app (PWA) | `mobile/` | Static site (same stack, installable) | Optional separate Vercel project |
 
 The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The frontends read the BFF. Mock mode serves labelled synthetic fixtures; Kafka mode reads processed topics and needs the external-reader architecture described below. Do not move pipeline processing into the apps or the BFF.
 
-State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; the `job-decisions` topic exists and it needs one Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". The user reports that separate web and mock API projects are deployed; the combined root-project configuration below is not yet verified on Vercel. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; the `job-decisions` topic exists and it needs one Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". The user chose separate web and API deployments; the standalone Vite configuration below has not yet been verified on Vercel. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
 
 ### Status by phase
 
@@ -22,7 +23,7 @@ State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline 
 | 1: road quality, hazards | Done | Yes (RQI, vehicles, truth, BFF health), checked live once | Hazard stage (no hazard zones or driver warning), PWA offline test |
 | 2: routes, deliveries, alerts | Done | Not yet: `decide` stage built and tested, not deployed | Deploy the stage (one Transform), set `KAFKA_DECISIONS_TOPIC` ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
 | 3: health, maintenance, idle | Done | No (mock only) | Pipeline health-join, maintenance and idle stages |
-| Deployment | Combined Vercel configuration; BFF Dockerfile untested | Separate web/API deployments reported | Deploy one root project and verify static assets, REST and SSE; Kafka remains separate |
+| Deployment | Standalone Vite web project and separate API | Separate web/API deployments reported | Verify the web build, cross-origin REST/SSE, and API CORS; Kafka needs an always-on host |
 
 ## 2. Rules before you start (important)
 
@@ -32,29 +33,26 @@ State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline 
 - Do not edit the root `Dockerfile`, root `.dockerignore`, `adapters/`, `core/`, `config/` or `schemas/` for frontend work. They build the working Condense workers.
 - The data is synthetic. Keep the on-screen labels ("Mock data, synthetic", "Synthetic scenario via Kafka"). Do not hard-code figures.
 
-## 3. Deploy the dashboard and mock API together
+## 3. Deploy the web dashboard separately
 
-Use one Vercel project rooted at the repository root. Vercel's FastAPI runtime serves the API routes, while Vite builds the dashboard into `web/dist`; the FastAPI static mount serves those assets on the same origin. The browser then requests relative `/api/...` URLs, avoiding cross-origin CORS and API-host configuration.
+Keep the API as a separate project with its own public HTTPS endpoint. Deploy the Vite dashboard as a static Vercel project:
 
 | Vercel setting | Value |
 | --- | --- |
-| Root Directory | Repository root (`.`) |
-| Framework Preset | FastAPI |
-| Python version | 3.12 |
-| Node.js version | 22.x |
-| Install Command | Default |
-| Build Command | Default (runs `[tool.vercel.scripts].build` from `pyproject.toml`) |
-| Output Directory | Default for the FastAPI framework |
+| Root Directory | `web` |
+| Framework Preset | Vite |
+| Install Command | Default (`npm install` / lockfile-based install) |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Include source files outside Root Directory | Enabled (the app imports `../shared`) |
 
-The Vercel build script runs `npm --prefix web ci && npm --prefix web run build`, using `web/package-lock.json`. Set Node.js 22.x in the project settings. Clear any custom Install Command and Build Command overrides so Vercel installs Python dependencies and runs `[tool.vercel.scripts].build` after installation. `vercel.json` includes `web/dist` in the function bundle, and `[tool.vercel.fastapi.static]` enables CDN promotion for mounted static assets.
+The web project must include the sibling `shared/` source when building. Do not use the FastAPI preset or configure the API function in this project. The API project remains rooted at the repository root with the FastAPI preset; it no longer builds or bundles `web/dist`.
 
-When adapting the existing web project, change its Root Directory from `web` to `.` and use the FastAPI preset. Remove any `VITE_API_BASE` override from that project's Production environment; the combined deployment should use same-origin relative URLs. `BFF_SOURCE` already defaults to `mock`, and CORS is not needed for the same-origin dashboard. No deployment environment variables are required for this mock setup.
+The production frontend defaults to the public Render API origin supplied by the owner (`https://road-qi-backend.onrender.com`). `VITE_API_BASE` can override it at build time if the API URL changes. Local development keeps using the Vite `/api` proxy. Configure `BFF_CORS_ORIGINS` on the API deployment with the exact production web origin (and any preview/mobile origins that need access). Redeploy the web project after changing `VITE_API_BASE`; Vite embeds it in the static build.
 
-The API routes are declared before the static mount so `/api/...` continues to reach FastAPI. The dashboard uses hash-based navigation, so no SPA rewrite is required. Preview deployments also serve the frontend and API on the same origin.
+The dashboard uses hash-based navigation, so no SPA rewrite is required. The `/api/stream` EventSource connects cross-origin to the API and reconnects if a serverless API function closes the stream; verify this behavior on the deployed plan.
 
-The PWA (`mobile/`) can remain a separate Vercel project. If it calls the combined API, set its `VITE_API_BASE` to the combined project's HTTPS origin and add the exact mobile origin to the API's `BFF_CORS_ORIGINS` list. Keep the production web origin in that list too if overriding the API's default.
-
-The `/api/stream` endpoint emits snapshots every two seconds. The browser connects to it on the same origin; the Vercel Function still has a maximum duration, so verify reconnect behavior on the deployed plan. If the duration is too short, use polling or a dedicated streaming service.
+The PWA (`mobile/`) may remain a separate Vercel project. It uses the same API base default; add its exact origin to the API's `BFF_CORS_ORIGINS` if it is hosted on another origin.
 
 ## 5. Kafka mode is a later architecture step
 
@@ -90,25 +88,25 @@ Phase 2 real data also needs the `decide` stage deployed by the workspace owner 
 
 ## 6. Order of work
 
-1. Reconfigure one Vercel project with repository Root Directory (`.`), FastAPI preset, Node 22.x, and no dashboard Build Command override.
-2. Remove the web project's `VITE_API_BASE` override, ensure Production is publicly accessible, then deploy the combined project.
-3. Verify `/`, `/healthz`, `/api/meta`, `/api/segments`, and `/api/stream` on the same origin using the checklist below.
-4. If `mobile` is in scope, keep it separate and configure its API base and exact CORS origin.
-5. Treat Kafka mode as a separate follow-up: select a durable read model, run the always-on reader on the other host, then change the API to read that projection.
+1. Keep the API in its separate project and verify its public `/healthz`, `/api/segments`, and `/api/stream` endpoints.
+2. Set the API's `BFF_CORS_ORIGINS` to the exact production web origin.
+3. Configure the web Vercel project with Root Directory `web`, Vite preset, output directory `dist`, and outside-root source inclusion for `shared/`.
+4. Use the default API origin in `shared/src/api.ts`, or set `VITE_API_BASE` for the web project's Production environment, then deploy.
+5. Verify cross-origin REST and SSE requests in the browser. If `mobile` is in scope, configure its API base and exact CORS origin separately.
+6. Keep Kafka mode on an always-on host with durable projection; Vercel serverless functions cannot reliably run the current background consumer.
 
 ## 7. Verification checklist
 
-After deploying the combined dashboard and **mock API** (replace the host):
+After deploying the standalone dashboard and API (replace both hosts):
 
 ```sh
-curl -s https://<site-host>/healthz
-curl -s https://<site-host>/api/meta
-curl -s https://<site-host>/api/segments
-curl -s -m 10 -N https://<site-host>/api/stream
-curl -s https://<site-host>/api/jobs | head -c 400   # mock mode returns fixtures; in Kafka mode "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
+curl -s https://<api-host>/healthz
+curl -s https://<api-host>/api/meta
+curl -s https://<api-host>/api/segments
+curl -s -m 10 -N https://<api-host>/api/stream
 ```
 
-Confirm `/healthz` reports `source: mock`, the page and API share one origin, and `/api/stream` returns repeated `snapshot` events before the request ends or reconnects. In a browser, open the dashboard and confirm:
+Confirm the web page is served by the frontend host, requests target the API host, API responses include CORS headers for the exact frontend origin, and `/api/stream` returns repeated `snapshot` events before the request ends or reconnects. In a browser, open the dashboard and confirm:
 
 - the source chip clearly labels the content as synthetic mock data;
 - REST panels load and the stream reconnects after Vercel closes the bounded function response;
@@ -138,4 +136,4 @@ Vercel: promote the previous deployment in the project's Deployments list. Mock 
 
 ## 11. Suggested starting prompt for ChatGPT
 
-"I am deploying a React/Vite dashboard (`web/`), a React/Vite PWA (`mobile/`) and a FastAPI BFF (`api/`) from one repository. Read `docs/FRONTEND_DEPLOYMENT_HANDOFF.md`, `docs/FRONTEND.md`, `DESIGN.md` and `docs/TOPICS_AND_FRONTEND.md`. Deploy the web app and mock-mode FastAPI function to Vercel, then plan Kafka mode around an always-on reader and durable projection. Do not ask for or accept credentials. State what is unverified instead of guessing."
+"I am deploying a React/Vite dashboard (`web/`) and a FastAPI BFF (`api/`) as separate public services from one repository. Read `docs/FRONTEND_DEPLOYMENT_HANDOFF.md`, `docs/FRONTEND.md`, `DESIGN.md` and `docs/TOPICS_AND_FRONTEND.md`. Deploy the Vite app from Root Directory `web`, point it to the public API origin, and configure exact API CORS origins. Do not ask for or accept credentials. State what is unverified instead of guessing."

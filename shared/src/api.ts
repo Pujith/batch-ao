@@ -8,8 +8,11 @@ type Opt = { meta: Meta; available: boolean; reason?: string }
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting'
 
-// Empty means same-origin. Vite proxies /api locally; Vercel serves the dashboard and API together.
-const BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').trim().replace(/\/$/, '')
+// Local development uses the Vite proxy; standalone production builds call the public API.
+const DEFAULT_API_BASE = import.meta.env.DEV ? '' : 'https://road-qi-backend.onrender.com'
+const BASE = ((import.meta.env.VITE_API_BASE as string | undefined) || DEFAULT_API_BASE)
+  .trim()
+  .replace(/\/$/, '')
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(BASE + path, { headers: { Accept: 'application/json' } })

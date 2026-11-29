@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 
 const shared = fileURLToPath(new URL('../shared', import.meta.url))
 
-// Tile-free app. /api is proxied to the BFF (mock for now) so no credentials or CORS in the browser.
+// Tile-free app. /api is proxied locally; hosted builds call the public BFF directly.
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@shared': shared + '/src', '@design': shared + '/design' } },
