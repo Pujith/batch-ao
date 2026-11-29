@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ageLabel, CLASS_LABEL, fmtMetres, fmtTime } from '@shared/format'
 import type { Alert, Hazard, Segment } from '@shared/types'
 import { DeliveriesPanel, highlightFor, PipelinePanel, RoutesPanel, useJobsForMap, VehiclesPanel } from './panels'
 import { SurveyMap } from './SurveyMap'
+import { Tour } from './Tour'
 import { useFleetData, type Load } from './useFleetData'
 
-type Tab = 'segments' | 'hazards' | 'routes' | 'deliveries' | 'vehicles' | 'alerts' | 'pipeline'
+type Tab = 'segments' | 'hazards' | 'routes' | 'deliveries' | 'vehicles' | 'alerts'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'segments', label: 'Road segments' },
   { id: 'hazards', label: 'Hazard zones' },
@@ -13,7 +14,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'deliveries', label: 'Deliveries' },
   { id: 'vehicles', label: 'Vehicles' },
   { id: 'alerts', label: 'Alerts' },
-  { id: 'pipeline', label: 'Pipeline and truth' },
 ]
 
 interface ViewState { tab: Tab; seg: string | null; job: string | null; route: string | null; asset: string | null }
@@ -44,18 +44,97 @@ function useHashState() {
   return [state, set] as const
 }
 
+const SOURCE_TEXT: Record<string, { label: string; tip: string }> = {
+  kafka: { label: 'Synthetic scenario via Kafka', tip: 'Simulated trucks, read live from the pipeline.' },
+  replay: { label: 'Synthetic scenario, file replay', tip: 'Simulated trucks, replayed from a file.' },
+  mock: { label: 'Mock data, synthetic', tip: 'Made-up sample data.' },
+}
+
+function SourceChip({ source }: { source: string }) {
+  const t = SOURCE_TEXT[source] ?? { label: source, tip: '' }
+  return (
+    <span className="chip chip-mock tipped" tabIndex={0} data-tour="source" aria-describedby="source-tip">
+      {t.label}
+      <span className="tip" role="tooltip" id="source-tip">{t.tip}</span>
+    </span>
+  )
+}
+
+function minutes(sec: number): string {
+  const m = Math.max(1, Math.round(sec / 60))
+  return m === 1 ? '1 min' : `${m} min`
+}
+
+/** Plain, calm wording that gets more specific the longer data has been missing. No warning colours: this is a waiting state. */
+function waitingText(ageS: number): string {
+  if (ageS < 300) return `Waiting for new data. Last update ${minutes(ageS)} ago.`
+  if (ageS < 1800) return `No new data for ${minutes(ageS)}. The numbers below are the last known values.`
+  return `Data stopped ${minutes(ageS)} ago, so what you see is out of date. The simulator may have finished. Start a new run to see live updates.`
+}
+
+function WaitingBanner({ ageS, receivedAt }: { ageS: number; receivedAt: number }) {
+  const [now, setNow] = useState(Date.now())
+  const [dismissed, setDismissed] = useState(false)
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id) }, [])
+  const age = ageS + Math.max(0, now - receivedAt) / 1000 // keeps counting between snapshots
+  useEffect(() => { if (ageS < 60) setDismissed(false) }, [ageS]) // data flowed again: show next time it stops
+  if (dismissed || age < 60) return null
+  return (
+    <p className="banner banner-wait" role="status">
+      <span>{waitingText(age)}</span>
+      <button className="link" onClick={() => setDismissed(true)}>Dismiss</button>
+    </p>
+  )
+}
+
+function DebugButton() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  return (
+    <>
+      <button className="chip debug-btn" onClick={() => setOpen(true)} title="Technical details for developers">Debug</button>
+      {open && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="debug-title" onClick={() => setOpen(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <header className="modal-head">
+              <h2 id="debug-title">Debug: pipeline health and truth check</h2>
+              <button className="btn" onClick={() => setOpen(false)} autoFocus>Close</button>
+            </header>
+            <div className="modal-body"><PipelinePanel /></div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 function Region<T>({ load, empty, children }: { load: Load<T>; empty?: (d: T) => boolean; children: (d: T) => ReactNode }) {
   if (load.status === 'loading')
     return <div className="skeleton" aria-busy="true"><span /><span /><span /></div>
   if (load.status === 'error')
     return <p className="state state-error" role="alert">Could not load data from the API ({load.message}). It retries every few seconds.</p>
-  if (empty?.(load.data)) return <p className="state">Nothing to show yet. Results appear when the pipeline publishes evidence.</p>
+  if (empty?.(load.data)) return <p className="state"><strong>Nothing to show yet.</strong> Results appear when trucks are driving and the pipeline publishes evidence. This page updates by itself.</p>
   return <>{children(load.data)}</>
 }
 
 const ClassKey = ({ c, stale }: { c: Segment['rqi']['class']; stale?: boolean }) => (
   <span className={`key key-${c}${stale ? ' key-stale' : ''}`} aria-hidden="true" />
 )
+
+const TILE_HELP: Record<string, string> = {
+  'Vehicles live': 'Trucks that sent a position recently.',
+  'Poor segments': 'Road segments currently classed Poor, backed by fresh evidence.',
+  'Active hazard zones': 'Poor stretches flagged to warn approaching trucks.',
+  'Deliveries at risk': 'Deliveries predicted to miss, or already past, their time window.',
+  'Maintenance alerts': 'Vehicles that need servicing, from health data.',
+  'Idle vehicles': 'Vehicles idling longer than the allowed time.',
+  'Stale segments': 'Segments whose evidence has expired. They are not assumed repaired.',
+}
 
 function Tiles({ d }: { d: ReturnType<typeof useFleetData> }) {
   const m = d.metrics.status === 'ready' ? d.metrics.data : null
@@ -71,14 +150,17 @@ function Tiles({ d }: { d: ReturnType<typeof useFleetData> }) {
     ['Stale segments', m?.stale_segments ?? null, 'evidence expired'],
   ]
   return (
-    <section className="tiles" aria-label="Summary">
-      {items.map(([label, value, unit, why]) => (
-        <div className="tile" key={label}>
-          <span className="tile-label">{label}</span>
-          <span className="tile-value num">{value ?? 'no data'}</span>
-          <span className="tile-unit">{value === null ? why ?? 'waiting for data' : unit}</span>
-        </div>
-      ))}
+    <section className="tiles" aria-label="Summary" data-tour="tiles">
+      {items.map(([label, value, unit, why]) => {
+        const off = value === null && !!why
+        return (
+          <div className={`tile${off ? ' tile-off' : ''}`} key={label} title={TILE_HELP[label]}>
+            <span className="tile-label">{label}</span>
+            <span className="tile-value num">{value ?? (off ? 'Coming soon' : 'no data')}</span>
+            <span className="tile-unit">{value === null ? (off ? 'Not part of the pipeline yet' : 'waiting for data') : unit}</span>
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -163,7 +245,7 @@ function HazardList({ hazards, nowIso, onSelect }: { hazards: Hazard[]; nowIso: 
 const ALERT_LABEL = { hazard_ahead: 'Bad road ahead', sla_risk: 'Delivery', maintenance: 'Maintenance', idle: 'Idle' } as const
 
 function AlertFeed({ alerts, nowIso }: { alerts: Alert[]; nowIso: string }) {
-  if (alerts.length === 0) return <p className="state">No open alerts.</p>
+  if (alerts.length === 0) return <p className="state"><strong>No open alerts.</strong> Everything being watched is within its limits. New alerts appear here by themselves.</p>
   return (
     <ul className="list">
       {alerts.map((a) => (
@@ -206,21 +288,24 @@ export default function App() {
   const hazards = d.hazards.status === 'ready' ? d.hazards.data : []
   const selected = segs.find((s) => s.segment_id === seg) ?? null
 
+  const receivedAt = useMemo(() => Date.now(), [d.meta]) // when the latest snapshot arrived
   const streamText = { connecting: 'Connecting', live: 'Live', reconnecting: 'Reconnecting' }[d.stream]
 
   return (
     <div className="app">
+      <Tour />
       <header className="top">
         <div className="brand">
           <h1>Batch-AO fleet manager</h1>
           <p className="sub">Road quality from fleet speed behaviour. Times in IST.</p>
+          <p className="purpose">See which roads your trucks drive on are good or bad, worked out from how trucks slow down, and which deliveries that puts at risk.</p>
         </div>
         <div className="status">
+          <a className="sub" href="#">About Batch-AO</a>
           <span className={`chip chip-stream-${d.stream}`} role="status">{streamText}</span>
           <span className="sub num">Last event {d.streamed ? fmtTime(d.meta?.scenario_now) : 'no data'}</span>
-          {d.meta?.source === 'mock' && <span className="chip chip-mock" title={d.meta.note}>Mock data, synthetic</span>}
-          {d.meta?.source === 'replay' && <span className="chip chip-mock" title={d.meta.note}>Synthetic scenario, file replay</span>}
-          {d.meta?.source === 'kafka' && <span className="chip chip-mock" title={d.meta.note}>Synthetic scenario via Kafka</span>}
+          {d.meta?.source && <SourceChip source={d.meta.source} />}
+          <DebugButton />
         </div>
       </header>
 
@@ -231,8 +316,8 @@ export default function App() {
       {d.meta?.kafka && !d.meta.kafka.connected && (
         <p className="banner" role="alert">The API cannot reach Kafka. Showing the last data it holds; nothing new will arrive until it reconnects.</p>
       )}
-      {d.meta?.kafka?.connected && d.meta.kafka.last_message_age_s !== null && d.meta.kafka.last_message_age_s > 60 && (
-        <p className="banner" role="status">No new pipeline messages for {Math.round(d.meta.kafka.last_message_age_s)} s. The run may have ended or a stage may be stalled.</p>
+      {d.meta?.kafka?.connected && d.meta.kafka.last_message_age_s != null && (
+        <WaitingBanner ageS={d.meta.kafka.last_message_age_s} receivedAt={receivedAt} />
       )}
       {d.meta?.source === 'kafka' && d.meta.has_data === false && d.meta.kafka?.connected && (
         <p className="banner" role="status">Connected to Kafka, waiting for the first matched positions and RQI records.</p>
@@ -241,7 +326,7 @@ export default function App() {
       <Tiles d={d} />
 
       <main className="main">
-        <section className="map-wrap" aria-label="Road map">
+        <section className="map-wrap" aria-label="Road map" data-tour="map">
           <Region load={d.segments} empty={(s) => s.length === 0}>
             {(s) => <SurveyMap segments={s} hazards={hazards} vehicles={d.vehicles} selected={seg} highlight={highlight} onSelect={(id) => setHash({ seg: id, tab: 'segments' })} />}
           </Region>
@@ -249,7 +334,7 @@ export default function App() {
         </section>
 
         <aside className="side">
-          <div role="tablist" className="tabs" aria-label="Views">
+          <div role="tablist" className="tabs" aria-label="Views" data-tour="tabs">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className="tab" onClick={() => setHash({ tab: t.id })}>{t.label}</button>
             ))}
@@ -264,7 +349,7 @@ export default function App() {
               </>
             )}
             {tab === 'hazards' && d.meta?.capabilities?.hazards === false && (
-              <p className="state">The hazard stage is not deployed yet, so no hazard zones are available. Poor roads are still visible on the map from RQI.</p>
+              <p className="state"><strong>Hazard zones are coming soon.</strong> That part of the pipeline is not switched on yet. Poor roads are already shown on the map and in Road segments. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Road segments</button></p>
             )}
             {tab === 'hazards' && d.meta?.capabilities?.hazards !== false && (
               <Region load={d.hazards} empty={(h) => h.length === 0}>
@@ -274,9 +359,8 @@ export default function App() {
             {tab === 'routes' && <RoutesPanel active job={job} route={route} onSelect={(j, r) => setHash({ job: j, route: r })} />}
             {tab === 'deliveries' && <DeliveriesPanel onOpen={(j) => setHash({ tab: 'routes', job: j, route: null })} />}
             {tab === 'vehicles' && <VehiclesPanel asset={asset} onSelect={(id) => setHash({ asset: id })} />}
-            {tab === 'pipeline' && <PipelinePanel />}
             {tab === 'alerts' && d.meta?.capabilities?.alerts === false && (
-              <p className="state">The alert stage is not deployed yet, so no alerts are available.</p>
+              <p className="state"><strong>Alerts are coming soon.</strong> That part of the pipeline is not switched on yet. <button className="link" onClick={() => setHash({ tab: 'segments' })}>Go to Road segments</button></p>
             )}
             {tab === 'alerts' && d.meta?.capabilities?.alerts !== false && <AlertFeed alerts={d.alerts} nowIso={nowIso} />}
           </div>
