@@ -2,6 +2,3 @@
 confluent-kafka==2.16.0
 jsonschema==4.25.1
 pyproj==3.7.2
-# Vercel Python function dependencies (the builder reads this root manifest).
-fastapi==0.115.6
-uvicorn==0.34.0

@@ -69,7 +69,7 @@ Create a third Vercel project from this repository:
 | Environment variable | `BFF_SOURCE=mock` |
 | Environment variable | `BFF_CORS_ORIGINS=https://<web-production-origin>` |
 
-`pyproject.toml` declares the `api.main:app` entrypoint, `.python-version` selects Python 3.12, and root `requirements.txt` supplies the FastAPI/Uvicorn dependencies to Vercel's Python builder. Root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Keep the API project's Root Directory at the repository root so these files and the `api` package are available. Set `BFF_CORS_ORIGINS` to the exact deployed web origin, with no trailing slash. Add the mobile origin too if it will call this API. Preview URLs need their own allowed origin if previews are to work.
+`pyproject.toml` declares the `api.main:app` entrypoint and the required FastAPI/Uvicorn dependencies; Vercel installs project dependencies from this manifest. `.python-version` selects Python 3.12, and root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Keep the API project's Root Directory at the repository root so these files and the `api` package are available. Leave Vercel's Install Command at its default so the Python builder installs the project dependencies. Set `BFF_CORS_ORIGINS` to the exact deployed web origin, with no trailing slash. Add the mobile origin too if it will call this API. Preview URLs need their own allowed origin if previews are to work.
 
 For the `web` project, set `VITE_API_BASE` to this API project's HTTPS origin (no trailing slash), for Production and Preview as appropriate, then redeploy the frontend. Keep the setting public; it must not contain credentials.
 
