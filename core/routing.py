@@ -114,8 +114,6 @@ class RoutePlanner:
             raise ValueError('unsupported_decision_input')
         validate(event, kind)
         run, when = event['sim_run_id'], dt(event['event_time'])
-        if run not in self.clock or when > self.clock[run]:
-            self.clock[run] = when
         trigger = None
         if kind == 'rqi_segment':
             key = (run, event['segment_id'], event['direction_id'])
@@ -152,8 +150,13 @@ class RoutePlanner:
             self.pos[key] = event
             self._install_jobs(run, event, now)
             trigger = 'position'
+        # RQI can arrive ahead of positions on the other topic. It supplies
+        # evidence, while accepted vehicle/job events advance the decision clock.
+        if kind != 'rqi_segment' and (run not in self.clock or when > self.clock[run]):
+            self.clock[run] = when
         if not emit or trigger is None:
             return []
+        clock = when if trigger in ('position', 'job') else self.clock.get(run, when)
         out = []
         asset = event['asset_id'] if kind != 'rqi_segment' else None
         for jk, job in sorted(self.jobs.items()):
@@ -167,9 +170,9 @@ class RoutePlanner:
                     out.extend(finished)
                     continue
             last = self.last_eval.get(jk)
-            due = trigger == 'job' or jk in self.dirty or last is None or (self.clock[run] - last).total_seconds() >= self.p['eval_interval_s']
+            due = trigger == 'job' or jk in self.dirty or last is None or (clock - last).total_seconds() >= self.p['eval_interval_s']
             if due:
-                out.extend(self._evaluate(jk, job, now))
+                out.extend(self._evaluate(jk, job, clock, now))
         return out
 
     def _install_jobs(self, run, position, now):
@@ -192,7 +195,7 @@ class RoutePlanner:
     def _observed(self, run, sid, did, now):
         """(speed, class, confidence, evidence_time, expires) from a FRESH rqi record, else None."""
         ev = self.rqi.get((run, sid, did))
-        if ev is None:
+        if ev is None or dt(ev['event_time']) > now:
             return None
         pay = ev['payload']
         expires = dt(pay['expires_at']) if pay.get('expires_at') else None
@@ -284,9 +287,8 @@ class RoutePlanner:
             return 'at_risk'
         return 'on_track'
 
-    def _evaluate(self, jk, job, now):
+    def _evaluate(self, jk, job, clock, now):
         run = jk[0]
-        clock = self.clock[run]
         pos_ev = self.pos.get((run, job['asset_id']))
         if pos_ev is None or (clock - dt(pos_ev['event_time'])).total_seconds() > self.p['max_position_age_s']:
             self.counts['no_current_position'] += 1
@@ -320,7 +322,7 @@ class RoutePlanner:
         length = self.lengths.get(last_ref)
         if (pp['segment_id'], pp['direction_id']) == last_ref and length is not None \
                 and length - (pp.get('along_segment_m') or 0) <= self.p['arrival_distance_m']:
-            return self._finish(jk, job, self.clock[jk[0]], now, arrived=True)
+            return self._finish(jk, job, dt(pos_ev['event_time']), now, arrived=True)
         return None
 
     def _revision(self, jk, clock):
