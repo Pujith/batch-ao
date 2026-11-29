@@ -38,3 +38,7 @@ coverage/
 # Captured pipeline output used for offline BFF replay
 *.replay.jsonl
 
+
+# Local tooling output and throwaway screenshot configs
+.playwright-mcp/
+*.shot.config.ts
