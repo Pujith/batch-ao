@@ -11,3 +11,30 @@ dist/
 
 build/
 *.egg-info/
+
+# Local tooling (reinstall the Hallmark design skill with: npx skills add nutlope/hallmark)
+.claude/skills/
+.claude/settings.local.json
+.claude/projects/
+.agents/
+.hallmark/
+.vercel/
+
+# OS, editor and build caches
+.DS_Store
+*.tsbuildinfo
+.vite/
+coverage/
+.mypy_cache/
+.ruff_cache/
+
+# Never commit certificates or keys (for example a Kafka CA file)
+*.pem
+*.key
+*.p12
+*.jks
+*.crt
+
+# Captured pipeline output used for offline BFF replay
+*.replay.jsonl
+
