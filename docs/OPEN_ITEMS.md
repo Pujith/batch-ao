@@ -1,6 +1,6 @@
 # Platform integration gates — updated 29 November 2026 (IST)
 
-**Phase 2 decision stage gates (new):** (1) create `delivery-jobs` and `job-decisions` topics (check the ten-topic ceiling; free `positions-matched-v2` and `road-evidence` first if needed); (2) publish the image and deploy `road-qi-decisions` with the new variable template; (3) run the publisher with `KAFKA_JOBS_TOPIC`; (4) set `KAFKA_DECISIONS_TOPIC` on the BFF; (5) confirm live output (never run against the broker so far). Steps and limits: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
+**Phase 2 decision stage gates (new):** (1) the `job-decisions` topic exists (nine topics now, one below the user-reported ceiling; no further topic is needed); (2) publish the image and deploy `road-qi-decisions` with the new variable template (no change to the other workers or the publisher); (3) set `KAFKA_DECISIONS_TOPIC` on the BFF; (4) confirm live output (never run against the broker so far). Steps and limits: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md).
 
 **Frontend deployment gates (new):** (1) choose and provision a long-running HTTPS host for the BFF; (2) prove the Kafka brokers accept connections from that host and ask the owner whether a TLS listener exists (the current link is SASL_PLAINTEXT); (3) set `BFF_CORS_ORIGINS` and `VITE_API_BASE` to the real origins; (4) confirm topic retention and publish a fresh run for the live demo; (5) test the PWA offline state and the untested `api/Dockerfile`. Details: [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md).
 

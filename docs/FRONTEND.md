@@ -17,7 +17,7 @@ Updated 29 November 2026 (IST). Covers `web/` (fleet manager dashboard), `mobile
 | Phase | UI built | Real data | Remaining |
 | --- | --- | --- | --- |
 | 1 | Yes, both apps | Yes, verified live once | Hazard stage, PWA offline test |
-| 2 | Yes, both apps | After the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set | Deploy that stage ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
+| 2 | Yes, both apps | After the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set | Deploy that stage (one Transform; the topic exists; [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
 | 3 | Yes, both apps | Mock only (truth and BFF health are real) | Health, maintenance and idle pipeline stages |
 
 ## Repository layout

@@ -19,7 +19,7 @@ All four workers are now user-reported running:
 
 | Deployment/role | Input -> output (prepend batch-ao_-) | Behavior |
 | --- | --- | --- |
-| road-qi-decisions / decide | positions-matched-scoring + rqi-segments + delivery-jobs -> job-decisions | Ranks candidate routes and judges each delivery window; publishes route_costs and SLA alerts. Needs two new topics and a Condense deployment: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
+| road-qi-decisions / decide | positions-matched-scoring + rqi-segments -> job-decisions | Ranks candidate routes and judges each delivery window for hardcoded synthetic jobs (`config/jobs.dev.json`); publishes route_costs and SLA alerts. The output topic exists; it needs one Condense Transform and changes nothing in the other workers: [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) |
 
 Names do not select roles: ROAD_QI_STAGE does. Scoring requires ROAD_QI_SCORING_PROFILE=proposed-dev. Current evidence-v2 has one partition; matched/scored topics have two. Older normalizer names included road-qi-v2 and road-qi-2; latest exact display name is not independently inventoried. Guided scoring version is 0.0.7; per-image source SHA is not independently confirmed.
 
@@ -42,7 +42,7 @@ The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), 
 - Latest pass logs advanced from 1109 inputs/nine passes to 2217 inputs/18 passes: nine new passes for 1108 additional matched records.
 - Scorer first replayed nine earlier evidence records without republishing. Fresh run then consumed 25 new evidence inputs and emitted 51 updates; latest logs classify HW_SLOW poor, HW_RECOVERY good and HW_APPROACH unknown. Multiple score updates are not independent vehicle votes.
 - Frontend end to end (observed by the assistant, not user logs): a fresh simulator run (`e2e-phase1`) went through the deployed workers; the BFF in Kafka mode, reading the live topics read-only, applied the new RQI and matched records without drops, and the dashboard showed HW_SLOW poor, HW_RECOVERY good, HW_APPROACH unknown, with the source chip "Synthetic scenario via Kafka".
-- Phase 2 stage verified offline only: a full synthetic run through the planner (JOB_9921 late alert then cleared on arrival, JOB_9922 on track, JOB_9923 at risk), worker tests with broker doubles and BFF API tests. Never run against the broker; the two new topics do not exist yet.
+- Phase 2 stage verified offline only: a full synthetic run through the planner (JOB_9921 late alert then cleared on arrival, JOB_9922 on track, JOB_9923 at risk), worker tests with broker doubles and BFF API tests. Never run against the broker; `job-decisions` exists but was empty at the last read-only check.
 - Full latest RQI payload has not yet been fetched. Local sample JSON is labelled example, not live evidence. Broker reset/timeouts were followed by successful output; do not call all future connectivity problems resolved.
 
 ## Read next

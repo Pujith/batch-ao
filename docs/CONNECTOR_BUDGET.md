@@ -17,7 +17,7 @@ Keep one intended worker per role. Count stopped/older deployments if the platfo
 
 ## Fifth processing deployment (Phase 2, planned)
 
-`road-qi-decisions` (`ROAD_QI_STAGE=decide`) reads matched positions, RQI and delivery jobs and writes route costs and alerts. It adds one deployment (five processors) and two topics (`delivery-jobs`, `job-decisions`), which would bring the workspace to ten topics. See [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) for the budget choice; nothing is created or deleted by the code.
+`road-qi-decisions` (`ROAD_QI_STAGE=decide`) reads matched positions and RQI (jobs are hardcoded in config) and writes route costs and alerts. It adds one deployment (five processors) and one topic (`job-decisions`, already created), which makes nine topics. See [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) for the budget choice; nothing is created or deleted by the code.
 
 ## Six active topics
 
