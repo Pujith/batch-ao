@@ -8,7 +8,7 @@ type Opt = { meta: Meta; available: boolean; reason?: string }
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting'
 
-const DEFAULT_PRODUCTION_API_BASE = 'https://batch-ao-m2z3rzvr5-at-1253.vercel.app'
+const DEFAULT_PRODUCTION_API_BASE = 'https://batch-ao-oyfckyfvo-at-1253.vercel.app'
 const configuredBase = (import.meta.env.VITE_API_BASE as string | undefined)?.trim()
 const BASE = (configuredBase || (import.meta.env.PROD ? DEFAULT_PRODUCTION_API_BASE : '')).replace(/\/$/, '')
 
