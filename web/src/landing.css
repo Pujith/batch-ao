@@ -63,3 +63,9 @@
   .lp-section h2 { font-size: var(--text-2xl); }
   .lp-ctas .lp-btn { flex: 1 1 100%; }
 }
+
+.lp-demo { padding: var(--space-xl) var(--space-lg); background: var(--color-accent-soft); border: 1px solid var(--color-ink); border-radius: var(--radius-entry); box-shadow: var(--shadow-lift); }
+.lp-demo p { max-width: 56ch; margin: var(--space-xs) 0 0; color: var(--color-ink-2); }
+.lp-demo .lp-eyebrow { margin: 0; }
+.lp-demo .lp-ctas { margin-top: var(--space-md); }
+#demo { scroll-margin-top: var(--space-lg); }

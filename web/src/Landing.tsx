@@ -1,4 +1,4 @@
-import { GITHUB_URL, MOBILE_APP_URL, WEB_APP_URL, WEB_DEMO_URL } from './landingConfig'
+import { GITHUB_URL, MOBILE_APP_URL, MOBILE_DEMO_URL, WEB_APP_URL, WEB_DEMO_URL } from './landingConfig'
 
 const FEATURES = [
   { icon: 'map', title: 'Live road map', text: 'Every road coloured good to poor.' },
@@ -56,13 +56,25 @@ export function Landing() {
           <div className="lp-ctas">
             <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
             {MOBILE_APP_URL && <Cta href={MOBILE_APP_URL} primary>Open Driver App</Cta>}
-            <Cta href={WEB_DEMO_URL} demo>Try Web Demo</Cta>
+            <a className="lp-btn" href="#demo" onClick={jump}>Try the demo ↓</a>
           </div>
         </div>
         <figure className="lp-hero-shot">
           <img src="/landing/web-dashboard.png" alt="Fleet manager dashboard: road map coloured by quality, summary tiles and a list of road segments." width={1440} height={900} />
         </figure>
       </header>
+
+      <section id="demo" className="lp-section lp-wrap" aria-labelledby="d-h">
+        <div className="lp-demo">
+          <p className="lp-eyebrow">See it in action</p>
+          <h2 id="d-h">Try the demo</h2>
+          <p>Explore every feature with sample trucks, roads and deliveries. Nothing to install and no sign-in.</p>
+          <div className="lp-ctas">
+            <Cta href={WEB_DEMO_URL} primary>Web Demo</Cta>
+            {MOBILE_DEMO_URL && <Cta href={MOBILE_DEMO_URL} primary>Mobile Demo</Cta>}
+          </div>
+        </div>
+      </section>
 
       <section id="features" className="lp-section lp-wrap" aria-labelledby="f-h">
         <h2 id="f-h">What you get</h2>
@@ -97,10 +109,7 @@ export function Landing() {
             <img src="/landing/web-dashboard.png" alt="Fleet manager dashboard on a desktop screen." loading="lazy" width={1440} height={900} />
             <h3>Fleet manager</h3>
             <p>Map, routes, deliveries and alerts. Built for the desk.</p>
-            <div className="lp-app-ctas">
-              <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
-              <Cta href={WEB_DEMO_URL} demo>Try Web Demo</Cta>
-            </div>
+            <Cta href={WEB_APP_URL} primary>Open Web App</Cta>
           </article>
           <article className="lp-app lp-app-phone">
             <img src="/landing/driver-app.png" alt="Driver app on a phone showing a bad road warning and the road ahead." loading="lazy" width={390} height={844} />
