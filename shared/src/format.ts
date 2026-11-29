@@ -12,7 +12,7 @@ export const fmtTime = (iso: string | null | undefined) => (iso ? `${ist.format(
 export const fmtDateTime = (iso: string | null | undefined) => (iso ? `${istDay.format(new Date(iso))} IST` : 'no data')
 
 export function ageLabel(iso: string | null | undefined, nowIso: string): string {
-  if (!iso) return 'no evidence'
+  if (!iso) return 'no recent data'
   const s = Math.max(0, (new Date(nowIso).getTime() - new Date(iso).getTime()) / 1000)
   if (s < 90) return `${Math.round(s)} s ago`
   if (s < 5400) return `${Math.round(s / 60)} min ago`
