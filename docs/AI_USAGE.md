@@ -20,6 +20,11 @@
 - Tool: OpenAI Copilot SDK in VS Code. Added production defaults for the deployed API base and web CORS origin so the web/API deployment works without Vercel environment variables. Updated the frontend default to the latest API deployment URL, `https://batch-ao-oyfckyfvo-at-1253.vercel.app`. Existing environment variables remain optional overrides for other domains.
 - Verification: The live API returned 200 for `/healthz`, `/api/meta`, and `/api/segments`; CORS headers and the `/api/stream` event snapshots were verified with the production web origin. `git diff --check` passed.
 
+## 29 November 2026 — combine web dashboard and mock API
+
+- Tool: OpenAI Copilot SDK in VS Code. Configured the Vercel FastAPI project to build the Vite dashboard and serve its static assets with the API on the same origin. The web client defaults to relative `/api` URLs; the PWA can remain separate.
+- Verification: Reviewed Vercel's current FastAPI static-asset and build-script documentation. Local Vercel build could not be run because Node/npm are unavailable; verify the combined project on Vercel before relying on it.
+
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 
 - Tool: Anthropic Claude (Claude Code) with the third-party Hallmark design skill (nutlope/hallmark, MIT, installed project-level; Together AI features unused). Produced `web/`, `mobile/`, `shared/`, `api/` (mock, Kafka and file-replay BFF), `DESIGN.md`, `tests/test_bff_kafka.py`, FRONTEND.md and the Vercel deployment handoff. React, Vite, TypeScript, FastAPI, uvicorn and Red Hat fonts are third-party (open-source licences).

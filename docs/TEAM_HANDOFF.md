@@ -1,6 +1,6 @@
 # Team handoff — 29 November 2026 (IST)
 
-**Deploying the apps: start with [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)** (Vercel for `web/` and `mobile/`, the BFF host, gates, checklist). **Frontend or data work: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).** It names every active/unused/historical topic, explains writers/readers, gives exact JSON paths, static map geometry, revision/upsert keys, partition/retention status and backend-consumer guidance. It is the current topic reference; older AI_USAGE entries describe their date.
+**Deploying the dashboard and mock API: start with [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)** (one root-level Vercel project, gates and checklist). The PWA can remain separate; Kafka mode still needs an external always-on reader and durable projection. **Frontend or data work: [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md).** It names every active/unused/historical topic, explains writers/readers, gives exact JSON paths, static map geometry, revision/upsert keys, partition/retention status and backend-consumer guidance. It is the current topic reference; older AI_USAGE entries describe their date.
 
 ## Product and current delivery
 
@@ -33,7 +33,7 @@ The simulator runs separately in the IDE terminal. Set KAFKA_EVIDENCE_TOPIC=batc
 | 2: routes, deliveries, delivery alerts | Built (Routes, Deliveries, Alerts; driver delivery, route, delay warning) | **Real after the `decide` stage is deployed** and `KAFKA_DECISIONS_TOPIC` is set; mock fixtures otherwise |
 | 3: vehicle health, maintenance, idle, truth | Built | Mock fixtures only; no health or idle stage. Truth versus detected and BFF health are real |
 
-The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; hosting is the open item (Vercel plus a long-running BFF host).
+The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), live Kafka (`BFF_SOURCE=kafka`) and offline file replay (`BFF_REPLAY_FILE`). Kafka mode reads only processed outputs (RQI, matched positions and, when configured, decisions), never commits offsets and rebuilds in memory on start. Stages without a pipeline report `available: false` and the apps say "stage not deployed". The apps carry no credentials; the dashboard and mock BFF are configured for one Vercel deployment, while Kafka mode remains an external-reader architecture.
 
 ## Verified evidence
 
@@ -49,7 +49,7 @@ The BFF (`api/`) has three sources: mock fixtures (`BFF_SOURCE=mock`, default), 
 
 | File | Purpose |
 | --- | --- |
-| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** Vercel projects, BFF hosting, environment, gates, verification checklist |
+| [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md) | **Deployer start here:** combined Vercel dashboard/API project, optional mobile deployment, Kafka gates and verification checklist |
 | [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) | Phase 2 route cost and SLA stage: topics, deployment steps, behaviour and limits |
 | [FRONTEND.md](FRONTEND.md) | Frontend/BFF package structure, components, API contract, rules |
 | [../DESIGN.md](../DESIGN.md) | Locked design system (Furrow, light only) |
@@ -75,6 +75,6 @@ Schemas and complete local examples: schemas/ and fixtures/valid/. Static map re
 
 ## Remaining work
 
-Deploy the Phase 2 `decide` stage and the frontends (see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)); choose the BFF host and check broker reachability from it; fetch the latest RQI payload. Still missing in the pipeline: hazard stage, vehicle health join and idle stage (Phase 3 and hazard alerts show "not deployed" or mock data). Full confounders, session timeout, wall-clock scoring emission heartbeat, watermarks, late revisions, durable checkpoints/outbox, health, stretches/hazards, route decisions and broad load/crash proofs remain incomplete. Do not promise those on the dashboard.
+Deploy the Phase 2 `decide` stage and the combined dashboard/mock API (see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and [FRONTEND_DEPLOYMENT_HANDOFF.md](FRONTEND_DEPLOYMENT_HANDOFF.md)); for Kafka mode, choose the external reader host and check broker reachability from it; fetch the latest RQI payload. Still missing in the pipeline: hazard stage, vehicle health join and idle stage (Phase 3 and hazard alerts show "not deployed" or mock data). Full confounders, session timeout, wall-clock scoring emission heartbeat, watermarks, late revisions, durable checkpoints/outbox, health, stretches/hazards, route decisions and broad load/crash proofs remain incomplete. Do not promise those on the dashboard.
 
-Suggested AI prompt (deployment): "Read docs/FRONTEND_DEPLOYMENT_HANDOFF.md, docs/FRONTEND.md, docs/DECISIONS_RUNBOOK.md and docs/TEAM_HANDOFF.md. Help me deploy web/ and mobile/ to Vercel and host the BFF as a long-running HTTPS service. Keep all inference in Condense, never ask for or accept credentials, do not change core/, adapters/, config/, schemas/ or the root Dockerfile, and say what is unverified instead of guessing."
+Suggested AI prompt (deployment): "Read docs/FRONTEND_DEPLOYMENT_HANDOFF.md, docs/FRONTEND.md, docs/DECISIONS_RUNBOOK.md and docs/TEAM_HANDOFF.md. Help me deploy web/ and the mock API together as one root-level Vercel project; keep mobile/ optional and plan Kafka mode around an external always-on reader and durable projection. Keep inference in Condense, never ask for or accept credentials, and say what is unverified instead of guessing."

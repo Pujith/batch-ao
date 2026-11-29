@@ -8,9 +8,8 @@ type Opt = { meta: Meta; available: boolean; reason?: string }
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting'
 
-const DEFAULT_PRODUCTION_API_BASE = 'https://batch-ao-oyfckyfvo-at-1253.vercel.app'
-const configuredBase = (import.meta.env.VITE_API_BASE as string | undefined)?.trim()
-const BASE = (configuredBase || (import.meta.env.PROD ? DEFAULT_PRODUCTION_API_BASE : '')).replace(/\/$/, '')
+// Empty means same-origin. Vite proxies /api locally; Vercel serves the dashboard and API together.
+const BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').trim().replace(/\/$/, '')
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(BASE + path, { headers: { Accept: 'application/json' } })

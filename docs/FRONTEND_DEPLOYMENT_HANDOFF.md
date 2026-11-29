@@ -8,13 +8,12 @@ Written 29 November 2026 (IST) for the teammate who will deploy the web dashboar
 
 | Deployable | Folder | Type | Where it goes |
 | --- | --- | --- | --- |
-| Fleet manager dashboard | `web/` | Static site (React + TypeScript + Vite) | Vercel project 1 |
-| Driver app (PWA) | `mobile/` | Static site (same stack, installable) | Vercel project 2 |
-| BFF (REST + Server-Sent Events) | `api/` | FastAPI Vercel Function in mock mode; Kafka mode needs an external reader and durable read model | Vercel project 3 for mock mode |
+| Fleet dashboard + mock BFF | `web/`, `shared/`, `api/` | Vite SPA and FastAPI function on the same origin | One Vercel project from repository root |
+| Driver app (PWA) | `mobile/` | Static site (same stack, installable) | Optional separate Vercel project |
 
 The pipeline itself (normalize, match, passes, RQI) runs on Condense and is not part of this task. The frontends read the BFF. Mock mode serves labelled synthetic fixtures; Kafka mode reads processed topics and needs the external-reader architecture described below. Do not move pipeline processing into the apps or the BFF.
 
-State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; the `job-decisions` topic exists and it needs one Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". No hosted deployment exists yet. The repository now has unverified Vercel configuration for the mock API; no hosted build or deployment has been tested. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
+State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline stage (code and tests done, **not yet deployed**; the `job-decisions` topic exists and it needs one Condense Transform, see [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)). Phase 1 is complete and tested end to end (mock data, a file replay of real pipeline output, and a fresh simulator run through the live Condense workers into the BFF and both apps). Phase 2 works on real data only after the `decide` stage is deployed and `KAFKA_DECISIONS_TOPIC` is set; Phase 3 (vehicle health, idle) has no pipeline stage, so it works only against the invented mock fixtures. In Kafka mode, anything without a stage shows "stage not deployed". The user reports that separate web and mock API projects are deployed; the combined root-project configuration below is not yet verified on Vercel. There is no login, no dark mode, no web push and no map tiles, by decision. Hazard and alert stages are not in the pipeline, so those panels honestly say "not deployed".
 
 ### Status by phase
 
@@ -23,7 +22,7 @@ State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline 
 | 1: road quality, hazards | Done | Yes (RQI, vehicles, truth, BFF health), checked live once | Hazard stage (no hazard zones or driver warning), PWA offline test |
 | 2: routes, deliveries, alerts | Done | Not yet: `decide` stage built and tested, not deployed | Deploy the stage (one Transform), set `KAFKA_DECISIONS_TOPIC` ([DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md)) |
 | 3: health, maintenance, idle | Done | No (mock only) | Pipeline health-join, maintenance and idle stages |
-| Deployment | Docs, config and untested BFF Dockerfile | None | Choose BFF host, Vercel projects, broker reachability and TLS question, checklist |
+| Deployment | Combined Vercel configuration; BFF Dockerfile untested | Separate web/API deployments reported | Deploy one root project and verify static assets, REST and SSE; Kafka remains separate |
 
 ## 2. Rules before you start (important)
 
@@ -33,48 +32,29 @@ State at handoff: Phases 1 to 3 are built. Phase 2 now also has a real pipeline 
 - Do not edit the root `Dockerfile`, root `.dockerignore`, `adapters/`, `core/`, `config/` or `schemas/` for frontend work. They build the working Condense workers.
 - The data is synthetic. Keep the on-screen labels ("Mock data, synthetic", "Synthetic scenario via Kafka"). Do not hard-code figures.
 
-## 3. Deploy the two frontends to Vercel
+## 3. Deploy the dashboard and mock API together
 
-Create two Vercel projects from the same GitHub repository, one for each folder. Settings per project:
+Use one Vercel project rooted at the repository root. Vercel's FastAPI runtime serves the API routes, while Vite builds the dashboard into `web/dist`; the FastAPI static mount serves those assets on the same origin. The browser then requests relative `/api/...` URLs, avoiding cross-origin CORS and API-host configuration.
 
-| Setting | `web` project | `mobile` project |
-| --- | --- | --- |
-| Root Directory | `web` | `mobile` |
-| Framework Preset | Vite | Vite |
-| Install Command | `npm install` (or `npm ci`) | same |
-| Build Command | `npm run build` | same |
-| Output Directory | `dist` | `dist` |
-| Node.js version | 22.x | 22.x |
-| API origin | Hard-coded production default; optional `VITE_API_BASE` override | same |
-
-Notes:
-
-1. **The apps import `../shared`.** Both need files outside their Root Directory at build time. In Project Settings under Build and Deployment, the Root Directory section has an option to include source files outside the Root Directory in the build step; keep it enabled (**unverified** against the current Vercel UI, check the exact wording). If a build fails with `Failed to resolve import "@shared/..."`, this setting is the first suspect.
-2. The web bundle defaults to the production API origin in `shared/src/api.ts`, so Production needs no `VITE_API_BASE` variable. The optional `VITE_API_BASE` override is baked into the bundle at build time and is public; use an HTTPS origin without a trailing slash or path. Leave it empty locally.
-3. **HTTPS is mandatory end to end.** The Vercel pages are HTTPS, so browsers block calls to an `http://` BFF (mixed content). The BFF must be served over HTTPS.
-4. No `vercel.json` is needed: the apps use hash and query-string state, not client-side routes. If you later add routes, add an SPA rewrite.
-5. The PWA's service worker (`mobile/public/sw.js`) is registered only in production builds and needs HTTPS, which Vercel provides. Test installability on the deployed URL: `/manifest.webmanifest` should load and the browser should offer to install. The driver is selected with `?vehicle=TRUCK_001`.
-6. Preview deployments get different URLs. The BFF only accepts origins listed in `BFF_CORS_ORIGINS`, so previews will show connection errors unless their exact origin is added. Prefer testing on the production domains.
-7. Do not proxy the API through Vercel rewrites for the stream. The SSE connection is long-lived and proxies can cut it (the client does reconnect, but this was not tested on Vercel). Calling the BFF origin directly with CORS is the tested design.
-
-## 4. Deploy the mock API to Vercel
-
-Vercel supports FastAPI through its Python runtime. The API project uses the repository root so its entrypoint can import shared packages and read the bundled config/scenario files.
-
-Create a third Vercel project from this repository:
-
-| Setting | Value |
+| Vercel setting | Value |
 | --- | --- |
-| Root Directory | repository root (`.`) |
-| Framework Preset | FastAPI (auto-detected) |
+| Root Directory | Repository root (`.`) |
+| Framework Preset | FastAPI |
 | Python version | 3.12 |
-| Production defaults | `BFF_SOURCE=mock`; CORS allows `https://batch-ao-7khc.vercel.app` |
+| Node.js version | 22.x |
+| Install Command | Default |
+| Build Command | Default (runs `[tool.vercel.scripts].build` from `pyproject.toml`) |
+| Output Directory | Default for the FastAPI framework |
 
-`pyproject.toml` declares the `api.main:app` entrypoint and the required FastAPI/Uvicorn dependencies; Vercel installs project dependencies from this manifest. `.python-version` selects Python 3.12, and root `vercel.json` includes the shared Python modules and runtime data in the function bundle. Keep the API project's Root Directory at the repository root so these files and the `api` package are available. Leave Vercel's Install Command at its default so the Python builder installs the project dependencies. Production requires no environment variables: mock mode and the production web CORS origin have code defaults. Set `BFF_CORS_ORIGINS` only when adding preview or mobile origins, and set `VITE_API_BASE` only to override the hard-coded production API origin. Update the defaults in `shared/src/api.ts` and `api/main.py` if either production domain changes.
+The Vercel build script runs `npm --prefix web ci && npm --prefix web run build`, using `web/package-lock.json`. Set Node.js 22.x in the project settings. Clear any custom Install Command and Build Command overrides so Vercel installs Python dependencies and runs `[tool.vercel.scripts].build` after installation. `vercel.json` includes `web/dist` in the function bundle, and `[tool.vercel.fastapi.static]` enables CDN promotion for mounted static assets.
 
-For the `web` project, no `VITE_API_BASE` setting is needed for Production; the hard-coded production origin is used automatically. Use the optional override only for a different API origin, and keep it public with no credentials.
+When adapting the existing web project, change its Root Directory from `web` to `.` and use the FastAPI preset. Remove any `VITE_API_BASE` override from that project's Production environment; the combined deployment should use same-origin relative URLs. `BFF_SOURCE` already defaults to `mock`, and CORS is not needed for the same-origin dashboard. No deployment environment variables are required for this mock setup.
 
-The existing `/api/stream` emits snapshots every two seconds and the frontend reconnects when a stream closes. Vercel Functions have a maximum duration, so this is a reconnecting stream, not a permanent process. Confirm the stream and reconnection behavior on a deployment; if the plan's function duration is too short, switch the frontend to polling or a dedicated streaming service.
+The API routes are declared before the static mount so `/api/...` continues to reach FastAPI. The dashboard uses hash-based navigation, so no SPA rewrite is required. Preview deployments also serve the frontend and API on the same origin.
+
+The PWA (`mobile/`) can remain a separate Vercel project. If it calls the combined API, set its `VITE_API_BASE` to the combined project's HTTPS origin and add the exact mobile origin to the API's `BFF_CORS_ORIGINS` list. Keep the production web origin in that list too if overriding the API's default.
+
+The `/api/stream` endpoint emits snapshots every two seconds. The browser connects to it on the same origin; the Vercel Function still has a maximum duration, so verify reconnect behavior on the deployed plan. If the duration is too short, use polling or a dedicated streaming service.
 
 ## 5. Kafka mode is a later architecture step
 
@@ -110,27 +90,25 @@ Phase 2 real data also needs the `decide` stage deployed by the workspace owner 
 
 ## 6. Order of work
 
-1. Deploy the mock API Vercel project and check `/healthz`, `/api/meta` and `/api/metrics`.
-2. Create the `web` Vercel project with `VITE_API_BASE` set to the API's HTTPS origin.
-3. Add the exact web origin to the API project's `BFF_CORS_ORIGINS` and redeploy the API.
-4. Verify REST, CORS and the reconnecting SSE stream using the checklist below.
-5. Repeat for `mobile` if it is in scope.
-6. Treat Kafka mode as a separate follow-up: select a durable read model, run the always-on reader on the other host, then change the API to read that projection.
+1. Reconfigure one Vercel project with repository Root Directory (`.`), FastAPI preset, Node 22.x, and no dashboard Build Command override.
+2. Remove the web project's `VITE_API_BASE` override, ensure Production is publicly accessible, then deploy the combined project.
+3. Verify `/`, `/healthz`, `/api/meta`, `/api/segments`, and `/api/stream` on the same origin using the checklist below.
+4. If `mobile` is in scope, keep it separate and configure its API base and exact CORS origin.
+5. Treat Kafka mode as a separate follow-up: select a durable read model, run the always-on reader on the other host, then change the API to read that projection.
 
 ## 7. Verification checklist
 
-After deploying the **mock API** (replace the host):
+After deploying the combined dashboard and **mock API** (replace the host):
 
 ```sh
-curl -s https://<api-host>/healthz
-curl -s https://<api-host>/api/meta
-curl -s https://<api-host>/api/metrics
-curl -s -D - -o /dev/null -H 'Origin: https://<web-origin>' https://<api-host>/api/metrics
-curl -s -m 10 -N https://<api-host>/api/stream
-curl -s https://<api-host>/api/jobs | head -c 400   # mock mode returns fixtures; in Kafka mode "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
+curl -s https://<site-host>/healthz
+curl -s https://<site-host>/api/meta
+curl -s https://<site-host>/api/segments
+curl -s -m 10 -N https://<site-host>/api/stream
+curl -s https://<site-host>/api/jobs | head -c 400   # mock mode returns fixtures; in Kafka mode "available": false until the decide stage and KAFKA_DECISIONS_TOPIC exist
 ```
 
-Confirm `/healthz` reports `source: mock`, the CORS response allows only the configured site origin, and `/api/stream` returns repeated `snapshot` events before the request ends or reconnects. In a browser, open the dashboard and confirm:
+Confirm `/healthz` reports `source: mock`, the page and API share one origin, and `/api/stream` returns repeated `snapshot` events before the request ends or reconnects. In a browser, open the dashboard and confirm:
 
 - the source chip clearly labels the content as synthetic mock data;
 - REST panels load and the stream reconnects after Vercel closes the bounded function response;
