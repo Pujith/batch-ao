@@ -1,5 +1,7 @@
 # Pass aggregation and RQI demo — 29 November 2026
 
+For an IDE-independent continuous source, deploy the simulator role using [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).
+
 **Current live bindings and frontend fields:** [TOPICS_AND_FRONTEND.md](TOPICS_AND_FRONTEND.md). All four workers are now user-reported running; supplied logs show HW_SLOW poor, HW_RECOVERY good and approach unknown. Current evidence topic is `batch-ao_-road-evidence-v2` with one partition. The setup instructions below are for reproduction; do not create additional topics if these already exist.
 
 ## What this adds

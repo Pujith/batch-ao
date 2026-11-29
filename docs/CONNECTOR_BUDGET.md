@@ -37,3 +37,7 @@ Latest screenshot listed seven topics before evidence-v2 creation; adding eviden
 No deletion is authorized by this inventory alone. User previously declared test data disposable, but check all team bindings before cleanup and preserve current normalized/matched/evidence recovery inputs. Changing retention does not restore expired history. One-day retention reported for current normalized input; organizer changes on matched-scoring/evidence-v2 remain unconfirmed. See the topic guide for last-reported retention per stream.
 
 The newer implementation also supports a multi-partition evidence topic by forcing every evidence writer onto partition zero and requiring other lanes unused. That compatibility does not add a topic and does not switch current bindings away from one-partition evidence-v2.
+
+## Optional continuous simulator source
+
+`road-qi-simulator` (`ROAD_QI_STAGE=simulate`) adds one deployed source alongside the five processing roles. It uses the existing positions, sim-control and road-evidence-v2 topics and requires one replica. Count all six deployments plus broker/team components against the actual workspace quota. The IDE process can be stopped after this source starts. See [SIMULATOR_RUNBOOK.md](SIMULATOR_RUNBOOK.md).

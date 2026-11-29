@@ -9,5 +9,7 @@
 !schemas/**
 !config/
 !config/**
+!sim/
+!sim/**
 **/__pycache__/
 **/*.pyc

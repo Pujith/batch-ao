@@ -1,5 +1,10 @@
 # AI assistance disclosure
 
+## 29 November 2026 — IDE-independent simulator source
+
+- OpenAI ChatGPT/Codex added a `simulate` role using the existing publisher, included its package/scenario in the Condense image, and guarded interactive password prompts for headless execution. Prepared a populated environment declaration template and deployment runbook. Source settings default to repeated cycles at normal speed.
+- All 14 simulator, source-deployment and decision-worker tests passed locally, including dispatch, missing-password handling and description lengths. Docker build and live Condense rollout remain unverified.
+
 ## 29 November 2026 — separate Vite and API deployments
 
 - Tool: OpenAI Copilot SDK in VS Code. Removed the combined Vercel web build/bundle settings and configured the Vite app to use the public API origin by default, while keeping local development on its `/api` proxy; updated standalone deployment documentation.

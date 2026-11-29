@@ -166,7 +166,8 @@ def main():
         parser.error('cycles >= 0, speedup > 0 and finite bounds with finalization-delay >= allowed-lateness required')
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s', stream=sys.stdout)
     env = dict(os.environ)
-    if env.get('KAFKA_SECURITY_PROTOCOL', '').startswith('SASL') and not env.get('KAFKA_SASL_PASSWORD'):
+    if (env.get('KAFKA_SECURITY_PROTOCOL', '').startswith('SASL')
+            and not env.get('KAFKA_SASL_PASSWORD') and sys.stdin.isatty()):
         import getpass
         env['KAFKA_SASL_PASSWORD'] = getpass.getpass('Kafka password: ')
     stop = threading.Event()

@@ -11,5 +11,6 @@ COPY schemas ./schemas
 COPY config ./config
 COPY core ./core
 COPY adapters ./adapters
+COPY sim ./sim
 USER 10001:10001
 CMD ["python", "-m", "adapters.condense.app"]
