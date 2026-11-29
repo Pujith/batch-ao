@@ -17,8 +17,8 @@
 
 ## 29 November 2026 — hard-coded production frontend/API origins
 
-- Tool: OpenAI Copilot SDK in VS Code. Added production defaults for the deployed API base and web CORS origin so the web/API deployment works without Vercel environment variables. Existing environment variables remain optional overrides for other domains.
-- Verification: Added a focused API test for default CORS behavior. Ran repository whitespace checks; deployment still needs verification on Vercel.
+- Tool: OpenAI Copilot SDK in VS Code. Added production defaults for the deployed API base and web CORS origin so the web/API deployment works without Vercel environment variables. Updated the frontend default to the latest API deployment URL, `https://batch-ao-oyfckyfvo-at-1253.vercel.app`. Existing environment variables remain optional overrides for other domains.
+- Verification: The live API returned 200 for `/healthz`, `/api/meta`, and `/api/segments`; CORS headers and the `/api/stream` event snapshots were verified with the production web origin. `git diff --check` passed.
 
 ## 29 November 2026 — web dashboard, driver PWA, BFF and deployment handoff
 
