@@ -649,4 +649,10 @@ def driver_vehicle(vehicle: str = Query("TRUCK_001")) -> dict[str, Any]:
 
 
 # Keep this last so API routes take precedence over the SPA and its static assets.
-app.mount("/", StaticFiles(directory=str(ROOT / "web" / "dist"), html=True, check_dir=False), name="web")
+web_dist = ROOT / "web" / "dist"
+if web_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(web_dist), html=True), name="web")
+else:
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def backend_root() -> dict[str, str]:
+        return {"service": "Road-QI API", "health": "/healthz", "docs": "/docs"}

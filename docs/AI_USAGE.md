@@ -1,5 +1,9 @@
 # AI assistance disclosure
 
+## 29 November 2026 — support backend deployment without web assets
+
+- OpenAI ChatGPT/Codex investigated Render startup logs showing GET/HEAD `/` failed because `web/dist` was missing after a Python-only build. Made static mounting conditional on the build directory, with a JSON API landing response when absent. Added regressions for both hosting modes and documented Render/Vercel settings. All 41 BFF mock/API/Kafka tests passed locally; git diff --check passed. Local tests used Python 3.14; the reported Render runtime is Python 3.12.8.
+
 ## 29 November 2026 — correct delivery decision time across input streams
 
 - OpenAI ChatGPT/Codex investigated user-supplied live decision payloads and 1,014 skipped evaluations. Corrected routing to use each vehicle observation's time for ETA and arrival, prevent RQI from advancing vehicle time, and exclude future road scores from earlier evaluations.

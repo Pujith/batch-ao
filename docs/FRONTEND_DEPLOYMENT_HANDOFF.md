@@ -1,5 +1,16 @@
 # Frontend deployment handoff (Vercel)
 
+## Render backend with the Vercel frontend
+
+Use a Render Web Service for the existing continuously running FastAPI/Kafka backend, with repository root as working directory, Python 3.12, build command `pip install -r requirements.txt -r api/requirements.txt` and start command `uvicorn api.main:app --host 0.0.0.0 --port $PORT --workers 1`. Set `BFF_SOURCE=kafka`, the assigned Kafka connection/authentication values, `KAFKA_TOPIC_PREFIX=batch-ao_`, `KAFKA_RQI_TOPIC=batch-ao_-rqi-segments`, `KAFKA_MATCHED_TOPIC=batch-ao_-positions-matched-scoring`, `KAFKA_DECISIONS_TOPIC=batch-ao_-job-decisions` and a dedicated `KAFKA_CONSUMER_GROUP`. Set `BFF_CORS_ORIGINS` to the exact deployed web/mobile origins.
+
+Set `VITE_API_BASE` to the Render HTTPS origin in the Vercel frontend build and redeploy it. This explicit override routes the browser to Render even when the Vercel project also contains a mock API. The backend's Kafka reader and projection use one process. Its Kafka reachability and retained-history rebuild must be verified from the deployed service.
+
+The backend supports running without a frontend build. When `web/dist` exists, FastAPI serves its assets at `/`. When it is absent, `/` responds with API information and supports GET/HEAD, while `/healthz`, `/api/*` and `/docs` remain available. A Python-only Render build needs only the dependency installation above. Configure Render's health check path as `/healthz`; the JSON includes Kafka status separately from process liveness.
+
+Render Free can be used for a short demo but sleeps after 15 minutes without inbound traffic, stopping its Kafka consumer until wakeup. Open the backend before the demo, verify Kafka status and start a fresh run. A running server alone does not establish broker connectivity. Paid continuous operation is an optional deployment choice.
+
+
 Delivery time-window data flow, exact SLA boundaries, frontend field mappings and demo steps are documented in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md#delivery-time-window-pipeline). That walkthrough assumes Phase 2 and Phase 3 are deployed at the project owner's request; the status tables below retain their last verified implementation and deployment evidence.
 
 Written 29 November 2026 (IST) for the teammate who will deploy the web dashboard and the driver PWA, working with ChatGPT. Read this file first, then [FRONTEND.md](FRONTEND.md); the Phase 2 pipeline stage is in [DECISIONS_RUNBOOK.md](DECISIONS_RUNBOOK.md) and the overall picture in [TEAM_HANDOFF.md](TEAM_HANDOFF.md). Everything here describes the repository as it is; items marked **unverified** have not been tested anywhere.
